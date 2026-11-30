@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>최근 완료된 내 CI</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/history.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="wrap top-inner"><div class="top-left"><a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a><nav class="nav"><a href="/">실행 현황</a><a href="/queue">완료 예상</a><a href="/history" aria-current="page">최근 완료</a></nav></div><div class="top-status"><div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div><button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button></div></div></header>
+  <main class="wrap">
+    <section class="intro"><div><div class="eyebrow">내 PR / CUBRID gha-ci</div><h1>최근 완료된 내 CI</h1><p>선택한 기간 안에 CI 실행이 끝난 내 PR을 최근 완료 순으로 보여 줍니다.</p></div><div id="summary" class="intro-note"></div></section>
+    <div id="alerts" aria-live="polite"></div>
+    <section aria-labelledby="history-heading"><div class="section-title"><div><span class="section-index">01</span><h2 id="history-heading">완료된 PR</h2><span id="count" class="count"></span></div><p>결과는 기간 안의 마지막 실행 기준 · 머리글을 눌러 정렬</p></div>
+      <div class="filters">
+        <div class="seg" role="group" aria-label="기간">
+          <button type="button" data-days="1">1일</button><button type="button" data-days="3">3일</button><button type="button" data-days="5">5일</button>
+        </div>
+        <label class="check"><input id="history-cancelled" type="checkbox"> 취소 포함</label>
+        <label>PR 번호<input id="history-pr" type="search" inputmode="numeric" placeholder="예: 8753"></label>
+      </div>
+      <div class="queue-table"><table><thead><tr id="history-head"></tr></thead><tbody id="history-body"></tbody></table></div>
+      <div id="history-notes" class="queue-notes"></div>
+    </section>
+    <footer>완료 시각은 실행의 마지막 갱신 시각입니다. 결과 없이 넘어간(skipped) 실행은 제외하며, 재실행된 실행은 마지막 시도만 표시합니다. 이 페이지를 열어 둔 동안에만 10분마다 GitHub에서 다시 수집합니다.</footer>
+  </main>
+</body>
+</html>

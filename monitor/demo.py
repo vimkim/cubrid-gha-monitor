@@ -41,3 +41,33 @@ def fixture(now):
     runs.append({'id': 104, 'run_attempt': 1, 'status': 'queued', 'display_title': 'PR #8602 · medium 시작 대기', 'pr': 8602,
                  'author': 'vimkim', 'created_at': iso(now-40), 'jobs': [job(1041, 'shard medium 00', 'cubrid-arc-light', 'queued', -30, -30)]})
     return {'source': 'demo' , 'viewer': 'vimkim', 'runs': runs, 'coverage': True, 'warnings': []}
+
+
+def history_fixture(now):
+    from .history import build
+
+    def run(id, pr, conclusion, hours_ago, minutes, failed=None, attempt=1):
+        end = now - hours_ago * 3600
+        return {'id': 5000 + id, 'run_attempt': attempt, 'run_number': 11000 + id, 'conclusion': conclusion,
+                'event': 'issue_comment', 'display_title': f'PR #{pr} · {titles[pr]}', 'pr': pr,
+                'created_at': iso(end - minutes * 60 - 30), 'run_started_at': iso(end - minutes * 60),
+                'updated_at': iso(end), 'failed_jobs': failed}
+    titles = {8753: '[CBRD-28379] Fix refused conditional latch leaving waiter_exists set',
+              8632: '[CBRD-28062] Make the OOS trigger threshold configurable',
+              8757: '[CBRD-28377] Defer OOS notification reclaim on a timed-out wait',
+              8754: '[CBRD-28378] Keep OOS bestspace hints off latched pages'}
+    runs = [run(1, 8753, 'failure', 5, 113, ['shell / shard shell 03', 'shell / collect']),
+            run(2, 8753, 'failure', 3, 19, ['sql / shard sql 01']),
+            run(3, 8753, 'success', 1, 186, attempt=2),
+            run(4, 8632, 'success', 50, 103),
+            run(5, 8632, 'failure', 4, 111, ['medium / shard medium 00']),
+            run(6, 8632, 'success', 0.5, 6),
+            run(7, 8757, 'success', 60, 48),
+            run(8, 8757, 'failure', 5.5, 105, ['shell / shard shell 07']),
+            run(9, 8754, 'cancelled', 30, 12),
+            run(10, 8754, 'success', 100, 62)]
+    prs = {8753: {'title': titles[8753], 'state': 'open', 'draft': False},
+           8632: {'title': titles[8632], 'state': 'open', 'draft': True},
+           8757: {'title': titles[8757], 'state': 'closed', 'pull_request': {'merged_at': iso(now - 3600)}},
+           8754: {'title': titles[8754], 'state': 'open', 'draft': False}}
+    return build(runs, prs, 'vimkim', now, 5, source='demo')

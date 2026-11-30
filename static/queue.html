@@ -9,7 +9,7 @@
   <script src="/queue.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap top-inner"><div class="top-left"><a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a><nav class="nav"><a href="/">실행 현황</a><a href="/queue" aria-current="page">완료 예상</a></nav></div><div class="top-status"><div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div><button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button></div></div></header>
+  <header class="topbar"><div class="wrap top-inner"><div class="top-left"><a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a><nav class="nav"><a href="/">실행 현황</a><a href="/queue" aria-current="page">완료 예상</a><a href="/history">최근 완료</a></nav></div><div class="top-status"><div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div><button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button></div></div></header>
   <main class="wrap">
     <section class="intro"><div><div class="eyebrow">FIFO 가정 / CUBRID gha-ci</div><h1>CI 완료 예상</h1><p>모든 활성 실행이 트리거 순서대로(FIFO) 러너를 받는다고 가정하고 남은 작업을 시뮬레이션합니다.</p></div><div id="summary" class="intro-note"></div></section>
     <div id="alerts" aria-live="polite"></div>

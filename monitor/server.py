@@ -9,13 +9,16 @@ import sqlite3
 import time
 from urllib.parse import urlsplit
 
-from .demo import fixture
+from .demo import fixture, history_fixture
 from .github import GitHub, SnapshotCache
+from .history import History
 from .model import snapshot, stamp, unknown
 from .observations import ObservationStore, cache_path
 
 STATIC = Path(__file__).resolve().parent.parent / 'static'
-PAGES = {'/': 'index.html', '/queue': 'queue.html', '/app.js': 'app.js', '/queue.js': 'queue.js', '/style.css': 'style.css'}
+PAGES = {'/': 'index.html', '/queue': 'queue.html', '/history': 'history.html', '/app.js': 'app.js', '/queue.js': 'queue.js',
+         '/history.js': 'history.js', '/style.css': 'style.css'}
+HISTORY_INTERVAL = 600
 MIME = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}
 
 
@@ -105,6 +108,13 @@ def main():
         followup_checker=(lambda: github.needs_history_followup) if not args.demo else None,
         rate_limit_getter=(lambda: (github.rate_limit_remaining, github.rate_limit_reset)) if not args.demo else None,
     )
+    # Not started: refreshes on demand only while the /history page polls it.
+    history = History(github)
+    history_cache = SnapshotCache(
+        (lambda: history_fixture(time.time())) if args.demo else history.collect,
+        interval=HISTORY_INTERVAL,
+        rate_limit_getter=(lambda: (github.rate_limit_remaining, github.rate_limit_reset)) if not args.demo else None,
+    )
 
     class Handler(BaseHTTPRequestHandler):
         def _allowed_host(self):
@@ -126,6 +136,11 @@ def main():
                     'refresh': cache.meta(),
                 }, ensure_ascii=False).encode()
                 self.respond(payload, 'application/json; charset=utf-8')
+            elif path == '/api/history':
+                value, error, loading = history_cache.get()
+                payload = json.dumps({'history': value, 'error': error, 'loading': loading,
+                                      'refresh': history_cache.meta()}, ensure_ascii=False).encode()
+                self.respond(payload, 'application/json; charset=utf-8')
             elif path in PAGES:
                 name = PAGES[path]
                 self.respond((STATIC / name).read_bytes(), MIME[name.rsplit('.', 1)[1]] + '; charset=utf-8')
@@ -136,8 +151,9 @@ def main():
             if not self._allowed_host():
                 self.send_error(403)
                 return
-            if urlsplit(self.path).path == '/api/refresh':
-                triggered, loading = cache.trigger()
+            path = urlsplit(self.path).path
+            if path in ('/api/refresh', '/api/history/refresh'):
+                triggered, loading = (cache if path == '/api/refresh' else history_cache).trigger()
                 payload = json.dumps({'triggered': triggered, 'loading': loading}, ensure_ascii=False).encode()
                 self.respond(payload, 'application/json; charset=utf-8')
             else:
