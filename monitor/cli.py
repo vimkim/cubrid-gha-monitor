@@ -344,6 +344,15 @@ def _clean_pr(pr):
     return cleaned or None
 
 
+def _finish_sort_key(run):
+    finish = run.get('finish') or {}
+    if finish.get('kind') == 'window':
+        ts = stamp(finish.get('expected'))
+        if ts is not None:
+            return (0, ts, run.get('rank', 0))
+    return (1, float('inf'), run.get('rank', 0))
+
+
 def filter_active_runs(snap, *, include_all=False, pr=None):
     fifo_runs = (snap.get('fifo') or {}).get('runs') or []
     pr_query = _clean_pr(pr)
@@ -354,7 +363,7 @@ def filter_active_runs(snap, *, include_all=False, pr=None):
         if pr_query and pr_query not in str(run.get('pr') or ''):
             continue
         out.append(run)
-    out.sort(key=lambda r: r.get('rank', 0))
+    out.sort(key=_finish_sort_key)
     return out
 
 
@@ -375,9 +384,9 @@ def filter_history_prs(hist, *, days=3, include_cancelled=False, pr=None, now=No
                 continue
             visible.append(run)
         if visible:
-            visible.sort(key=lambda r: r.get('completed_at') or '')
+            visible.sort(key=lambda r: stamp(r.get('completed_at')) or 0.0)
             out.append({**entry, 'visible': visible, 'last': visible[-1]})
-    out.sort(key=lambda e: e['last'].get('completed_at') or '', reverse=True)
+    out.sort(key=lambda e: (stamp(e['last'].get('completed_at')) or 0.0, e.get('pr') or 0), reverse=True)
     return out
 
 

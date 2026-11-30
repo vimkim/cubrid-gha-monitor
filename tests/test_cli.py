@@ -85,6 +85,20 @@ class ActiveRenderTests(unittest.TestCase):
         self.assertGreater(len(all_runs), len(mine))
         self.assertEqual([r['pr'] for r in filter_active_runs(self.snap, pr='#8601')], [8601])
 
+    def test_filter_active_runs_sorts_by_expected_finish_with_unknown_last(self):
+        snap = {
+            'fifo': {
+                'runs': [
+                    {'rank': 1, 'pr': 101, 'mine': True, 'finish': {'kind': 'window', 'expected': iso(NOW + 900)}},
+                    {'rank': 2, 'pr': 102, 'mine': True, 'finish': {'kind': 'unknown', 'text': '예상 불가'}},
+                    {'rank': 3, 'pr': 103, 'mine': True, 'finish': {'kind': 'window', 'expected': iso(NOW + 120)}},
+                    {'rank': 4, 'pr': 104, 'mine': True, 'finish': {'kind': 'unknown', 'text': '예상 불가'}},
+                    {'rank': 5, 'pr': 105, 'mine': True, 'finish': {'kind': 'window', 'expected': iso(NOW + 120)}},
+                ]
+            }
+        }
+        self.assertEqual([r['pr'] for r in filter_active_runs(snap)], [103, 105, 101, 102, 104])
+
     def test_render_active_shows_eta_unknown_url_and_dashboard(self):
         text = render_active(self.snap, {'source': 'daemon', 'url': 'http://192.168.4.2:8765'}, now=NOW)
         self.assertIn('[내 CI 진행 중] vimkim', text)
@@ -105,6 +119,16 @@ class HistoryRenderTests(unittest.TestCase):
         self.assertNotIn(8754, [p['pr'] for p in two_days])
         with_cancelled = filter_history_prs(self.hist, days=2, include_cancelled=True, now=NOW)
         self.assertIn(8754, [p['pr'] for p in with_cancelled])
+
+    def test_filter_history_prs_sorts_most_recent_completed_first_with_fractions(self):
+        hist = {
+            'prs': [
+                {'pr': 1, 'runs': [{'id': 1, 'conclusion': 'success', 'completed_at': '2026-11-30T10:00:00Z'}]},
+                {'pr': 2, 'runs': [{'id': 2, 'conclusion': 'success', 'completed_at': '2026-11-30T10:00:00.500Z'}]},
+                {'pr': 3, 'runs': [{'id': 3, 'conclusion': 'success', 'completed_at': '2026-11-30T10:00:01Z'}]},
+            ]
+        }
+        self.assertEqual([p['pr'] for p in filter_history_prs(hist, days=5, now=1796032810)], [3, 2, 1])
 
     def test_render_history_shows_failed_shards_and_missing_failed_jobs(self):
         hist = {
