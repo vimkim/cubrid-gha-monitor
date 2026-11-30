@@ -189,6 +189,36 @@ status:
 logs:
     @journalctl --user -u {{quote(unit)}} -n 50 --no-pager
 
+# Show my active CI runs, FIFO rank, and ETA.
+[group('ci')]
+[positional-arguments]
+my-ci *args:
+    @python3 -m monitor.cli active "$@"
+
+# Refresh the monitor cache and show my active CI runs.
+[group('ci')]
+[positional-arguments]
+my-ci-refresh *args:
+    @python3 -m monitor.cli active --refresh "$@"
+
+# Show my completed CI runs from the last 24 hours.
+[group('ci')]
+[positional-arguments]
+my-ci-today *args:
+    @python3 -m monitor.cli history --days 1 "$@"
+
+# Show my recently completed CI runs and failed shards (default: 3 days).
+[group('ci')]
+[positional-arguments]
+my-ci-history *args:
+    @python3 -m monitor.cli history "$@"
+
+# Show both active and recently completed CI runs for my PRs.
+[group('ci')]
+[positional-arguments]
+my-ci-all *args:
+    @python3 -m monitor.cli summary "$@"
+
 # Run Python unit tests.
 test:
     python3 -m unittest discover -s tests -v

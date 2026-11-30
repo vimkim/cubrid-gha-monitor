@@ -55,6 +55,16 @@ Linux에서 systemd 사용자 서비스 관리자가 실행 중이면 `just up`�
 부팅 시 시작하려면 `systemctl --user enable cubrid-gha-monitor.service`를 실행합니다.
 로그인 전에 실행하려면 해당 사용자 계정의 systemd linger가 필요합니다.
 
+### 터미널에서 내 CI 확인
+
+실행 중인 데몬이 있으면 `/api/snapshot`과 `/api/history`를 우선 재사용하고, 꺼져 있으면 로컬 SQLite 캐시나 GitHub CLI 직접 조회로 자동 대체합니다.
+
+- `just my-ci`: 진행 중인 내 PR의 CI 순번(FIFO), 현재 단계, 예상 종료 시각을 출력합니다. `--all`(전체 활성), `--pr <번호>`, `--json` 옵션을 지원합니다.
+- `just my-ci-refresh`: 데몬 캐시를 즉시 갱신한 뒤 진행 중인 내 CI를 출력합니다.
+- `just my-ci-today`: 최근 24시간 동안 완료된 내 PR의 CI 결과와 실패한 shard를 출력합니다.
+- `just my-ci-history`: 최근 3일(기본) 완료된 내 PR CI 이력을 출력합니다. `--days 1..5`, `--include-cancelled`, `--pr <번호>`, `--json`을 지원합니다.
+- `just my-ci-all`: 진행 중인 내 CI와 최근 1일 완료 이력을 한 번에 요약 출력합니다.
+
 ## 확인
 
 `just test`는 표준 라이브러리 단위 테스트를 실행합니다. `just smoke`는 별도로 설치된 Playwright와 Chromium을 사용해 데모를 헤드리스로 확인합니다. 다른 설치 경로는 `PLAYWRIGHT_MODULE=/absolute/path/to/playwright just smoke`로 지정합니다.
