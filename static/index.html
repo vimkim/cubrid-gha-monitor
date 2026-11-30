@@ -9,7 +9,7 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap top-inner"><a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a><div class="top-status"><div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div><button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button></div></div></header>
+  <header class="topbar"><div class="wrap top-inner"><div class="top-left"><a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a><nav class="nav"><a href="/" aria-current="page">실행 현황</a><a href="/queue">완료 예상</a></nav></div><div class="top-status"><div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div><button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button></div></div></header>
   <main class="wrap">
     <section class="intro"><div><div class="eyebrow">GITHUB ACTIONS / CUBRID</div><h1>CI 대기열과 실행 현황</h1><p>실제 시작된 작업과 러너 풀별 대기 상황을 확인합니다.</p></div><div class="intro-note"><span class="pulse"></span> <span id="poll-cadence">5분마다 자동 갱신</span> <small>GitHub 스케줄 순서는 보장되지 않습니다</small></div></section>
     <div id="alerts" aria-live="polite"></div>

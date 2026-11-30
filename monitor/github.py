@@ -11,8 +11,8 @@ import time
 BASE = 'repos/CUBRID/cubrid'
 WORKFLOW = f'{BASE}/actions/workflows/gha-ci.yml/runs'
 ACTIVE = ('queued', 'in_progress', 'waiting', 'requested', 'pending')
-RUN_FIELDS = ('id', 'run_attempt', 'status', 'conclusion', 'display_title', 'created_at',
-              'updated_at', 'event', 'head_branch', 'pull_requests')
+RUN_FIELDS = ('id', 'run_attempt', 'run_number', 'status', 'conclusion', 'display_title', 'created_at',
+              'run_started_at', 'updated_at', 'event', 'head_branch', 'pull_requests')
 JOB_FIELDS = ('id', 'name', 'status', 'conclusion', 'created_at', 'started_at',
               'completed_at', 'runner_name', 'labels')
 AUTHOR_TTL = 86400

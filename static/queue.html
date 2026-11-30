@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CI 완료 예상</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/queue.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="wrap top-inner"><div class="top-left"><a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a><nav class="nav"><a href="/">실행 현황</a><a href="/queue" aria-current="page">완료 예상</a></nav></div><div class="top-status"><div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div><button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button></div></div></header>
+  <main class="wrap">
+    <section class="intro"><div><div class="eyebrow">FIFO 가정 / CUBRID gha-ci</div><h1>CI 완료 예상</h1><p>모든 활성 실행이 트리거 순서대로(FIFO) 러너를 받는다고 가정하고 남은 작업을 시뮬레이션합니다.</p></div><div id="summary" class="intro-note"></div></section>
+    <div id="alerts" aria-live="polite"></div>
+    <section aria-labelledby="queue-heading"><div class="section-title"><div><span class="section-index">01</span><h2 id="queue-heading">완료 예상 목록</h2><span id="count" class="count"></span></div><p>순번은 전체 활성 실행 중 FIFO 순서 · 머리글을 눌러 정렬</p></div>
+      <div class="filters">
+        <label class="check"><input id="queue-mine" type="checkbox" checked> 내 PR만</label>
+        <label>PR 번호<input id="queue-pr" type="search" inputmode="numeric" placeholder="예: 8559"></label>
+      </div>
+      <div class="queue-table"><table><thead><tr id="queue-head"></tr></thead><tbody id="queue-body"></tbody></table></div>
+      <div id="queue-notes" class="queue-notes"></div>
+    </section>
+    <footer>FIFO는 사용자 가정이며 GitHub가 보장하지 않습니다. 작업 시간은 최근 14일 성공 작업의 중앙값(범위는 10~90 백분위수)이고, 취소·실패·재실행·새 트리거·러너 장애는 예측하지 않습니다.</footer>
+  </main>
+</body>
+</html>

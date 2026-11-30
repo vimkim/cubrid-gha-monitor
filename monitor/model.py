@@ -220,7 +220,8 @@ def snapshot(raw, now, capacities, coverage=True):
         for j in jobs:
             counts = stages.setdefault(j['stage'], defaultdict(int))
             counts[j['state']] += 1
-        runs.append({'id': run['id'], 'attempt': run['run_attempt'], 'title': run.get('display_title') or '(제목 없음)', 'pr': pr,
+        runs.append({'id': run['id'], 'attempt': run['run_attempt'], 'run_number': run.get('run_number'),
+                     'run_started_at': run.get('run_started_at'), 'title': run.get('display_title') or '(제목 없음)', 'pr': pr,
                      'author': run.get('author'), 'status': run.get('status'), 'conclusion': run.get('conclusion'),
                      'develop_push': run.get('event') == 'push' and run.get('head_branch') == 'develop',
                      'created_at': run.get('created_at'), 'actual_start': iso(min(actual)) if actual else None,
@@ -338,5 +339,7 @@ def snapshot(raw, now, capacities, coverage=True):
             run['completion']['assumption'] = '동일 작업 구성의 이력과 현재 대기열을 반영한 조건부 시나리오'
         else:
             run['completion'] = unknown('overrun', '동일 구성 이력의 완료 시간을 초과했습니다')
+    from .fifo import forecast
+    fifo = forecast(runs, now, capacities, raw.get('viewer'), coverage)
     return {'observed_at': iso(now), 'source': raw.get('source', 'live'), 'viewer': raw.get('viewer'), 'coverage': coverage,
-            'warnings': raw.get('warnings', []), 'pools': pools, 'runs': runs}
+            'warnings': raw.get('warnings', []), 'pools': pools, 'runs': runs, 'fifo': fifo}

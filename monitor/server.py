@@ -15,6 +15,8 @@ from .model import snapshot, stamp, unknown
 from .observations import ObservationStore, cache_path
 
 STATIC = Path(__file__).resolve().parent.parent / 'static'
+PAGES = {'/': 'index.html', '/queue': 'queue.html', '/app.js': 'app.js', '/queue.js': 'queue.js', '/style.css': 'style.css'}
+MIME = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}
 
 
 def stale_after_seconds(interval):
@@ -124,10 +126,9 @@ def main():
                     'refresh': cache.meta(),
                 }, ensure_ascii=False).encode()
                 self.respond(payload, 'application/json; charset=utf-8')
-            elif path in ('/', '/app.js', '/style.css'):
-                name = 'index.html' if path == '/' else path[1:]
-                mime = {'index.html': 'text/html', 'app.js': 'text/javascript', 'style.css': 'text/css'}[name]
-                self.respond((STATIC / name).read_bytes(), mime + '; charset=utf-8')
+            elif path in PAGES:
+                name = PAGES[path]
+                self.respond((STATIC / name).read_bytes(), MIME[name.rsplit('.', 1)[1]] + '; charset=utf-8')
             else:
                 self.send_error(404)
 

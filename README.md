@@ -14,6 +14,8 @@ just serve
 
 러너 풀 카드(`cubrid-arc-build`, `cubrid-arc`, `cubrid-arc-light`)에서는 풀별 사용률, 워크로드 유형별(`build (release/debug)`, `shell`/`sql`/`sql_by_cci`, `plan`/`medium`/`collect`/`rerun`) 실행·대기 수와 점유·대기 중인 실행 내역을 확인할 수 있습니다. 각 유형을 클릭하면 활성 실행 목록을 해당 작업으로 필터링합니다.
 
+상단의 `완료 예상` 탭(`/queue`)은 모든 활성 실행이 트리거 순서대로(FIFO) 러너를 받는다고 가정하고 남은 작업을 시뮬레이션해 실행별 예상 종료 시각을 보여 줍니다. 기본으로 내 PR만 표시하며 CI 번호, CBRD 번호, PR 번호, 제목, 단계·진행, 트리거 시각, 테스트(일반 풀 샤드) 시작, 예상 종료, 남은 시간을 머리글 클릭으로 정렬할 수 있습니다. 순번은 전체 활성 실행 중 FIFO 위치입니다.
+
 캐시 위치는 `~/.cache/cubrid-gha-monitor/observations.sqlite3`입니다. `XDG_CACHE_HOME`을 설정하면 그 디렉터리에 저장합니다. 종료하려면 `Ctrl+C`를 누릅니다. 원격 서버에서는 로컬 컴퓨터에서 `ssh -L 8765:127.0.0.1:8765 <server>`로 포트를 전달합니다.
 
 모든 IPv4 인터페이스에서 접속을 받으려면 `just serve-for-all`을 실행하고, 브라우저에서 `http://<서버-IP>:8765`를 엽니다.
