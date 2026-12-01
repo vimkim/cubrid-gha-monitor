@@ -5,7 +5,7 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from monitor.demo import fixture
-from monitor.github import GitHub, GitHubRateLimitError, SnapshotCache
+from monitor.github import GitHub, GitHubAPIError, GitHubRateLimitError, SnapshotCache
 from monitor.model import iso, snapshot, state
 from monitor.server import collect_snapshot, safe_snapshot, stale_after_seconds
 
@@ -168,6 +168,103 @@ class AcquisitionTests(unittest.TestCase):
         self.assertTrue(any('/attempts/2/jobs' in call and 'page=2' in call for call in calls))
         with self.assertRaisesRegex(RuntimeError, 'attempt changed'):
             gh.attempt({'id': 42, 'run_attempt': 1, 'status': 'in_progress'})
+
+    def test_attempt_falls_back_to_per_page_30_on_502(self):
+        calls = []
+        jobs = [{'id': i} for i in range(87)]
+        def api(path):
+            calls.append(path)
+            if 'per_page=100' in path:
+                raise GitHubAPIError('gh: HTTP 502: Server Error', status=502)
+            if 'per_page=30&page=1' in path:
+                return {'jobs': jobs[:30]}
+            if 'per_page=30&page=2' in path:
+                return {'jobs': jobs[30:60]}
+            if 'per_page=30&page=3' in path:
+                return {'jobs': jobs[60:]}
+            raise AssertionError(f'unexpected call: {path}')
+
+        run = GitHub(api).attempt({'id': 46566428313, 'run_attempt': 3, 'status': 'completed', 'updated_at': 'u1'})
+        self.assertTrue(run['jobs_complete'])
+        self.assertEqual([j['id'] for j in run['jobs']], list(range(87)))
+        self.assertEqual(calls, [
+            'repos/CUBRID/cubrid/actions/runs/46566428313/attempts/3/jobs?per_page=100&page=1',
+            'repos/CUBRID/cubrid/actions/runs/46566428313/attempts/3/jobs?per_page=30&page=1',
+            'repos/CUBRID/cubrid/actions/runs/46566428313/attempts/3/jobs?per_page=30&page=2',
+            'repos/CUBRID/cubrid/actions/runs/46566428313/attempts/3/jobs?per_page=30&page=3',
+        ])
+
+    def test_pages_restarts_cleanly_on_page_2_504_and_scales_limit(self):
+        calls = []
+        items = [{'id': i} for i in range(95)]
+        def api(path):
+            calls.append(path)
+            if 'per_page=100&page=1' in path:
+                return {'jobs': [{'id': i} for i in range(100)]}
+            if 'per_page=100&page=2' in path:
+                raise GitHubAPIError('gh: HTTP 504: Gateway Timeout', status=504)
+            if 'per_page=30&page=' in path:
+                page = int(path.split('&page=')[1])
+                start = (page - 1) * 30
+                return {'jobs': items[start:start + 30]}
+            raise AssertionError(f'unexpected call: {path}')
+
+        got, complete = GitHub(api).pages('repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs', 'jobs', 2)
+        self.assertTrue(complete)
+        self.assertEqual([x['id'] for x in got], list(range(95)))
+        self.assertEqual(len([c for c in calls if 'per_page=30' in c]), 4)
+
+        calls.clear()
+        hundred = [{'id': i} for i in range(100)]
+        def api_limit_1(path):
+            calls.append(path)
+            if 'per_page=100' in path:
+                raise GitHubAPIError('gh: HTTP 504: Gateway Timeout', status=504)
+            page = int(path.split('&page=')[1])
+            start = (page - 1) * 30
+            return {'jobs': hundred[start:start + 30]}
+
+        got1, complete1 = GitHub(api_limit_1).pages('repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs', 'jobs', 1)
+        self.assertTrue(complete1)
+        self.assertEqual([x['id'] for x in got1], list(range(100)))
+        self.assertEqual(len([c for c in calls if 'per_page=30' in c]), 4)
+
+    def test_pages_runtime_error_http_502_triggers_fallback(self):
+        calls = []
+        def api(path):
+            calls.append(path)
+            if 'per_page=100' in path:
+                raise RuntimeError('gh: Server Error (HTTP 502)')
+            return {'jobs': [{'id': 7}]}
+
+        got, complete = GitHub(api).pages('repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs', 'jobs', 3)
+        self.assertTrue(complete)
+        self.assertEqual(got, [{'id': 7}])
+        self.assertEqual(len(calls), 2)
+
+    def test_pages_does_not_fallback_on_non_gateway_errors(self):
+        for status in (500, 404):
+            calls = []
+            def api(path, code=status):
+                calls.append(path)
+                raise GitHubAPIError(f'gh: HTTP {code}: Error', status=code)
+
+            with self.assertRaises(GitHubAPIError):
+                GitHub(api).pages('repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs', 'jobs', 3)
+            self.assertEqual(len(calls), 1)
+
+    def test_pages_persistent_502_stops_after_single_fallback(self):
+        calls = []
+        def api(path):
+            calls.append(path)
+            raise GitHubAPIError('gh: HTTP 502: Server Error', status=502)
+
+        with self.assertRaises(GitHubAPIError):
+            GitHub(api).pages('repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs', 'jobs', 3)
+        self.assertEqual(calls, [
+            'repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs?per_page=100&page=1',
+            'repos/CUBRID/cubrid/actions/runs/1/attempts/1/jobs?per_page=30&page=1',
+        ])
 
     def test_active_pagination_reports_truncation(self):
         def api(path):

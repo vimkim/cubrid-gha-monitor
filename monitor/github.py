@@ -22,6 +22,8 @@ FAILED_COMPLETED_TTL = 1800
 HISTORY_REFRESH_INTERVAL = 180
 MAX_WORKERS = 10
 ETAG_CACHE_LIMIT = 512
+FALLBACK_PER_PAGE = 30
+GATEWAY_ERROR_STATUSES = (502, 504)
 KST = timezone(timedelta(hours=9))
 
 
@@ -52,6 +54,14 @@ def _int_header(resp, name):
         return int(raw.strip())
     except ValueError:
         return None
+
+
+def _is_gateway_error(exc):
+    status = getattr(exc, 'status', None)
+    if status in GATEWAY_ERROR_STATUSES:
+        return True
+    text = str(exc)
+    return any(f'HTTP {code}' in text for code in GATEWAY_ERROR_STATUSES)
 
 
 def reusable_attempt(run):
@@ -219,16 +229,25 @@ class GitHub:
             return parsed
         raise GitHubAPIError('gh: request retries exhausted')
 
-    def pages(self, path, key, limit):
+    def pages(self, path, key, limit, per_page=100, fallback_per_page=FALLBACK_PER_PAGE):
+        sep = '&' if '?' in path else '?'
         items = []
-        for page in range(1, limit + 1):
-            sep = '&' if '?' in path else '?'
-            result = self.api(f'{path}{sep}per_page=100&page={page}')
-            chunk = result[key]
-            items.extend(chunk)
-            if len(chunk) < 100:
-                return items, True
-        return items, False
+        try:
+            for page in range(1, limit + 1):
+                result = self.api(f'{path}{sep}per_page={per_page}&page={page}')
+                chunk = result[key]
+                items.extend(chunk)
+                if len(chunk) < per_page:
+                    return items, True
+            return items, False
+        except GitHubRateLimitError:
+            raise
+        except Exception as exc:
+            if fallback_per_page and per_page > fallback_per_page and _is_gateway_error(exc):
+                max_items = limit * per_page
+                fallback_limit = (max_items + fallback_per_page - 1) // fallback_per_page
+                return self.pages(path, key, fallback_limit, per_page=fallback_per_page, fallback_per_page=None)
+            raise
 
     def completed_pages(self, path, max_runs=100, limit=2):
         kept = []
