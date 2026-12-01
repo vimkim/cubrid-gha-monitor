@@ -92,6 +92,11 @@ up-for-all *args:
 restart:
     @MONITOR_UNIT={{quote(unit)}} utils/service.sh restart
 
+# After an update, restart the installed service only if it is already running.
+[group('service')]
+sync:
+    @MONITOR_UNIT={{quote(unit)}} utils/service.sh sync
+
 # Stop the background service.
 [group('service')]
 down:

@@ -38,6 +38,8 @@ Linux에서 systemd 사용자 서비스 관리자가 실행 중이면 `just up`�
 
 세 시작 명령은 현재 사용자의 `cubrid-gha-monitor.service`를 공유합니다. 영구 유닛(`just install`) 설치 후 `just up-dev2`, `just up-for-all`, 또는 `just up --host ... --port ... --interval 600`을 실행하면 `service.env`를 갱신하고 서비스를 재시작합니다. 재시작만 하려면 `just restart`를 실행합니다. 임시 실행(`just install` 미설치) 중 시작 옵션을 바꾸려면 `just down`으로 종료한 뒤 `just up --port 9000`처럼 다시 시작합니다.
 
+업데이트 후 새 코드를 반영하려면 `just sync`를 실행합니다. 설치된 유닛이 실행 중일 때만 재시작하고, 멈춰 있으면 그대로 둡니다. 설치된 유닛 없이 임시 서비스로 실행 중이면 재시작하지 않고 종료 코드 2로 끝납니다.
+
 서비스 상세 상태는 `systemctl --user status cubrid-gha-monitor.service`로 확인합니다. 최근 로그는 `just logs`로 확인합니다.
 
 ### 영구 사용자 서비스

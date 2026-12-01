@@ -14,6 +14,8 @@ Commands:
   install          Install the persistent systemd user unit.
   up [args...]     Start or update the background service, then show status.
   restart          Restart the installed background service, then show status.
+  sync             After an update, restart the installed service only if it is running.
+                   Exits 2 without restarting when it runs as a transient unit.
   down             Stop the background service.
   status           Show service status and dashboard URLs.
   logs [lines]     Show recent service logs (default: 50).
@@ -130,6 +132,25 @@ cmd_restart() {
     fi
 }
 
+cmd_sync() {
+    if ! systemctl --user is-active --quiet -- "$unit"; then
+        printf '%s is not running; left stopped\n' "$unit"
+        return 0
+    fi
+    if [[ ! -f "$unit_file" ]]; then
+        printf '%s runs without an installed unit file, so it was not restarted.\n' "$unit" >&2
+        echo 'Run just down, then just install and just up to run the updated code.' >&2
+        exit 2
+    fi
+    systemctl --user restart -- "$unit"
+    sleep 2
+    if ! systemctl --user is-active --quiet -- "$unit"; then
+        printf '%s is not active after restart. Run just logs.\n' "$unit" >&2
+        exit 1
+    fi
+    printf '%s restarted and active\n' "$unit"
+}
+
 cmd_down() {
     local output status state
     if output=$(systemctl --user stop -- "$unit" 2>&1); then
@@ -197,6 +218,7 @@ main() {
         install) cmd_install "$@" ;;
         up) cmd_up "$@" ;;
         restart) cmd_restart "$@" ;;
+        sync) cmd_sync "$@" ;;
         down) cmd_down "$@" ;;
         status) cmd_status "$@" ;;
         logs) cmd_logs "$@" ;;
