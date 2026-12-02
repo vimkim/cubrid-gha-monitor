@@ -52,6 +52,9 @@ Linux에서 systemd 사용자 서비스 관리자가 실행 중이면 `just up`�
 수동으로 바꾸려면 `${XDG_CONFIG_HOME:-$HOME/.config}/cubrid-gha-monitor/service.env`에
 `MONITOR_HOST`, `MONITOR_PORT`, `MONITOR_INTERVAL`, `MONITOR_BUILD_CAPACITY`, `MONITOR_GENERAL_CAPACITY`, `MONITOR_LIGHT_CAPACITY`를 `NAME=value` 형식으로 설정한 뒤 `just restart`를 실행합니다.
 필요하면 `GH_CONFIG_DIR`이나 `XDG_CACHE_HOME`도 이 파일에 설정합니다.
+서버는 바인딩 주소, `localhost`, `127.0.0.1`을 가리키는 `Host` 헤더만 받고 나머지는 403으로 거절합니다.
+Tailscale 이름처럼 다른 이름으로도 열려면 이 파일에 `MONITOR_ALLOWED_HOSTS=dev2.baboon-rudd.ts.net`처럼 쉼표로 구분해 적습니다.
+포그라운드 실행에서는 `--allow-host NAME`을 반복해서 줍니다.
 인증에는 서비스 사용자 계정의 GitHub CLI 설정을 사용합니다.
 
 부팅 시 시작하려면 `systemctl --user enable cubrid-gha-monitor.service`를 실행합니다.

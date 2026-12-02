@@ -22,6 +22,16 @@ HISTORY_INTERVAL = 600
 MIME = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}
 
 
+def allowed_host(header, bind_host, local_address, extra=()):
+    """Accept only Host headers that name this server, so a rebinding DNS name cannot reach the API."""
+    host = header.rsplit(':', 1)[0] if not header.endswith(']') else header
+    return host.lower() in {'localhost', '127.0.0.1', bind_host, local_address, *(name.lower() for name in extra)}
+
+
+def _env_hosts():
+    return [name.strip() for name in os.environ.get('MONITOR_ALLOWED_HOSTS', '').split(',') if name.strip()]
+
+
 def stale_after_seconds(interval):
     return max(180, int(interval) * 2 + 60)
 
@@ -80,6 +90,9 @@ def main():
     parser.add_argument('--build-capacity', type=int, default=8)
     parser.add_argument('--general-capacity', type=int, default=174)
     parser.add_argument('--light-capacity', type=int, default=20)
+    parser.add_argument('--allow-host', action='append', default=_env_hosts(), metavar='NAME',
+                        help='also accept requests whose Host header is NAME, such as a Tailscale name; '
+                             'repeatable (default: MONITOR_ALLOWED_HOSTS, comma-separated)')
     args = parser.parse_args()
     if args.interval < 30 or args.interval > 3600:
         parser.error('interval must be between 30 and 3600 seconds')
@@ -118,9 +131,7 @@ def main():
 
     class Handler(BaseHTTPRequestHandler):
         def _allowed_host(self):
-            host = self.headers.get('Host', '').split(':')[0]
-            local_address = self.connection.getsockname()[0]
-            return host in ('localhost', '127.0.0.1', args.host, local_address)
+            return allowed_host(self.headers.get('Host', ''), args.host, self.connection.getsockname()[0], args.allow_host)
 
         def do_GET(self):
             if not self._allowed_host():

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from monitor.demo import fixture
 from monitor.github import GitHub, GitHubAPIError, GitHubRateLimitError, SnapshotCache
 from monitor.model import iso, snapshot, state
-from monitor.server import collect_snapshot, safe_snapshot, stale_after_seconds
+from monitor.server import allowed_host, collect_snapshot, safe_snapshot, stale_after_seconds
 
 NOW = 1800000000
 CAPS = {'build': 8, 'general': 174, 'light': 20}
@@ -507,3 +507,17 @@ class AcquisitionTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+
+class AllowedHostTest(unittest.TestCase):
+    def test_bind_and_loopback_names(self):
+        self.assertTrue(allowed_host('192.168.4.2:8765', '192.168.4.2', '192.168.4.2'))
+        self.assertTrue(allowed_host('localhost:8765', '192.168.4.2', '192.168.4.2'))
+        self.assertFalse(allowed_host('evil.example:8765', '192.168.4.2', '192.168.4.2'))
+        self.assertFalse(allowed_host('', '192.168.4.2', '192.168.4.2'))
+
+    def test_extra_names(self):
+        extra = ['dev2.example.ts.net']
+        self.assertTrue(allowed_host('dev2.example.ts.net:8765', '192.168.4.2', '192.168.4.2', extra))
+        self.assertTrue(allowed_host('DEV2.example.ts.net', '192.168.4.2', '192.168.4.2', extra))
+        self.assertFalse(allowed_host('other.example.ts.net:8765', '192.168.4.2', '192.168.4.2', extra))
