@@ -16,6 +16,7 @@ const categoryColors = {
   other: '#94a3a3',
 };
 let snapshot = null;
+let lastRenderedKey = null;
 let estimateUnavailable = null;
 let openRuns = new Set();
 let openPools = new Set();
@@ -38,7 +39,8 @@ $('clear').addEventListener('click', () => {
 function node(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 function add(parent, tag, text, cls) { const e = node(tag, text, cls); parent.append(e); return e; }
 function link(parent, text, url) { const a = add(parent, 'a', text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
-function time(value) { if (!value) return '미확인'; const d = new Date(value); return new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(d); }
+const seoulTime = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+function time(value) { if (!value) return '미확인'; return seoulTime.format(new Date(value)); }
 function age(value) { const n = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000)); return n < 60 ? `${n}초 전` : n < 3600 ? `${Math.floor(n/60)}분 전` : `${Math.floor(n/3600)}시간 전`; }
 function estimate(e) {
   if (!e || e.kind === 'unknown') return e?.text || '예상 불가';
@@ -130,6 +132,17 @@ function renderPools() {
   }
 }
 function fact(parent, label, value) { const box = add(parent, 'div'); add(box, 'div', label, 'fact-label'); add(box, 'div', value, 'fact-value'); }
+function buildJobsTable(run) {
+  const wrap = node('div', null, 'jobs');
+  const table = add(wrap, 'table'), head = add(table, 'thead'), hr = add(head, 'tr');
+  for (const h of ['작업', '상태', '풀', '시작 / 예상', '관측 작업 완료 예상', '모델상 앞선 작업']) add(hr, 'th', h);
+  const body = add(table, 'tbody');
+  for (const j of run.jobs) {
+    const tr = add(body, 'tr');
+    for (const val of [j.name, `${j.state}${j.conclusion ? ` · ${j.conclusion}` : ''}`, j.pool, j.state === 'waiting' ? estimate(j.estimate) : j.state === 'running' || j.state === 'done' ? time(j.started_at) : '-', j.finish ? estimate(j.finish) : '-', j.ahead == null ? '-' : `${j.ahead}개`]) add(tr, 'td', val || '-');
+  }
+  return wrap;
+}
 function card(run) {
   const card = node('article', null, 'run'), top = add(card, 'div', null, 'run-top'), titlebox = add(top, 'div');
   const title = add(titlebox, 'div', null, 'run-title');
@@ -168,13 +181,24 @@ function card(run) {
   if (!run.jobs_complete) add(stages, 'span', '작업 수집 불완전', 'stage');
   const bottom = add(card, 'div', null, 'run-bottom'), links = add(bottom, 'div', null, 'run-links');
   link(links, 'Actions 실행 ↗', `https://github.com/CUBRID/cubrid/actions/runs/${run.id}/attempts/${run.attempt}`);
-  const details = add(bottom, 'details'); details.open = openRuns.has(`${run.id}:${run.attempt}`);
-  details.addEventListener('toggle', () => { const key = `${run.id}:${run.attempt}`; if (details.open) openRuns.add(key); else openRuns.delete(key); });
-  add(details, 'summary', `작업 상세 ${run.jobs.length}개`);
-  const table = add(add(details, 'div', null, 'jobs'), 'table'), head = add(table, 'thead'), hr = add(head, 'tr');
-  for (const h of ['작업', '상태', '풀', '시작 / 예상', '관측 작업 완료 예상', '모델상 앞선 작업']) add(hr, 'th', h);
-  const body = add(table, 'tbody');
-  for (const j of run.jobs) { const tr = add(body, 'tr'); for (const val of [j.name, `${j.state}${j.conclusion ? ` · ${j.conclusion}` : ''}`, j.pool, j.state === 'waiting' ? estimate(j.estimate) : j.state === 'running' || j.state === 'done' ? time(j.started_at) : '-', j.finish ? estimate(j.finish) : '-', j.ahead == null ? '-' : `${j.ahead}개`]) add(tr, 'td', val || '-'); }
+  const key = `${run.id}:${run.attempt}`;
+  const details = add(bottom, 'details');
+  const summary = add(details, 'summary', `작업 상세 ${run.jobs.length}개`);
+  let jobsRendered = false;
+  const ensureJobs = () => {
+    if (jobsRendered) return;
+    jobsRendered = true;
+    details.append(buildJobsTable(run));
+  };
+  if (openRuns.has(key)) {
+    details.open = true;
+    ensureJobs();
+  }
+  summary.addEventListener('click', () => { if (!details.open) ensureJobs(); });
+  details.addEventListener('toggle', () => {
+    if (details.open) { openRuns.add(key); ensureJobs(); }
+    else openRuns.delete(key);
+  });
   return card;
 }
 function renderAuthorGroups(target, runs) {
@@ -267,7 +291,11 @@ async function refresh() {
       if (data.error) add(alerts, 'div', `갱신 실패. 이전 데이터를 표시합니다: ${data.error}`, 'alert');
       if (stale) add(alerts, 'div', loading ? '관측 데이터가 오래되었습니다. 최신 데이터를 수집하는 중이며 완료 전까지 예상은 표시되지 않습니다.' : '관측 데이터가 오래되었습니다. 예상은 현재 상황과 다를 수 있습니다.', 'alert');
       if (!snapshot.coverage || snapshot.warnings.length) add(alerts, 'div', `수집 주의: ${snapshot.warnings.slice(0, 4).join(' · ') || '활성 작업 수집 불완전'}${snapshot.warnings.length > 4 ? ` 외 ${snapshot.warnings.length-4}건` : ''}`, 'alert');
-      renderPools(); renderRuns();
+      const renderKey = JSON.stringify([snapshot.observed_at, snapshot.source, snapshot.coverage, estimateUnavailable, data.error || null]);
+      if (renderKey !== lastRenderedKey) {
+        lastRenderedKey = renderKey;
+        renderPools(); renderRuns();
+      }
     } else if (data.error) { $('freshness').textContent = '데이터 수집 실패'; $('alerts').replaceChildren(node('div', `GitHub 데이터를 읽지 못했습니다: ${data.error}`, 'alert')); }
   } catch (e) { $('freshness').textContent = '연결 오류'; $('alerts').replaceChildren(node('div', `서버 연결 실패: ${e.message}`, 'alert')); }
   refreshTimer = setTimeout(refresh, loading ? 2000 : snapshot ? 15000 : 1500);

@@ -62,6 +62,7 @@ try {
   const expanded = page.locator('#active .run');
   assert.equal(await expanded.count(), 1);
   assert.deepEqual(await authorHeadings.allTextContents(), ['@vimkim · 1건']);
+  assert.equal(await expanded.locator('.jobs').count(), 0);
   await expanded.locator('summary').click();
   assert.ok(await expanded.locator('details').evaluate(el => el.open));
   await page.setViewportSize({width:390,height:844});
