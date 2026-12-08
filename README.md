@@ -45,7 +45,7 @@ Linux에서 systemd 사용자 서비스 관리자가 실행 중이면 `just up`�
 ### 영구 사용자 서비스
 
 유지할 체크아웃에서 `just install`을 실행하면 현재 경로와 PATH를 사용하는
-사용자 유닛이 설치됩니다. 실행 중인 임시 서비스는 계속 동작합니다.
+사용자 유닛이 설치되고 부팅 시 자동 시작되도록 활성화(`enable`)됩니다. 실행 중인 임시 서비스는 계속 동작합니다.
 전환할 때는 사용이 끝난 뒤 `just down`을 실행하고 `just up`(또는 `just up-dev2` / `just up-for-all`)으로 설치된 유닛을 시작합니다.
 
 설치된 유닛은 기본적으로 `127.0.0.1:8765`에 바인딩합니다. 주소, 포트, 갱신 주기, 풀 용량을
@@ -57,8 +57,8 @@ Tailscale 이름처럼 다른 이름으로도 열려면 이 파일에 `MONITOR_A
 포그라운드 실행에서는 `--allow-host NAME`을 반복해서 줍니다.
 인증에는 서비스 사용자 계정의 GitHub CLI 설정을 사용합니다.
 
-부팅 시 시작하려면 `systemctl --user enable cubrid-gha-monitor.service`를 실행합니다.
-로그인 전에 실행하려면 해당 사용자 계정의 systemd linger가 필요합니다.
+부팅 시 자동 시작을 끄려면 `systemctl --user disable cubrid-gha-monitor.service`를 실행합니다.
+로그인 전에 실행하려면 해당 사용자 계정의 systemd linger(`loginctl enable-linger`)가 필요합니다.
 
 ### 터미널에서 내 CI 확인
 

@@ -11,7 +11,7 @@ usage() {
 Usage: utils/service.sh <command> [args...]
 
 Commands:
-  install          Install the persistent systemd user unit.
+  install          Install the persistent systemd user unit and enable it at boot.
   up [args...]     Start or update the background service, then show status.
   restart          Restart the installed background service, then show status.
   sync             After an update, restart the installed service only if it is running.
@@ -43,7 +43,8 @@ cmd_install() {
     service=${service//@REPO_DIR@/"$escaped_repo"}
     printf '%s\n' "${service//@PATH@/"$escaped_path"}" | install -Dm644 /dev/stdin "$unit_file"
     systemctl --user daemon-reload
-    echo 'Monitor unit installed. Run just up (or just up-dev2 / just up-for-all) when ready to start it.'
+    systemctl --user enable --quiet -- "$unit"
+    echo 'Monitor unit installed and enabled at boot. Run just up (or just up-dev2 / just up-for-all) when ready to start it.'
 }
 
 _up_action() {

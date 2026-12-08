@@ -64,7 +64,7 @@ serve-dev2 *args:
 demo *args:
     python3 -m monitor.server --host {{host}} --port {{port}} --demo "$@"
 
-# Install the persistent systemd user unit without starting or restarting it.
+# Install the persistent systemd user unit and enable it at boot, without starting or restarting it.
 [group('service')]
 install:
     @MONITOR_UNIT={{quote(unit)}} utils/service.sh install
