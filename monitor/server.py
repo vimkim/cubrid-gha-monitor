@@ -17,9 +17,9 @@ from .observations import ObservationStore, cache_path
 
 STATIC = Path(__file__).resolve().parent.parent / 'static'
 PAGES = {'/': 'index.html', '/queue': 'queue.html', '/history': 'history.html', '/app.js': 'app.js', '/queue.js': 'queue.js',
-         '/history.js': 'history.js', '/style.css': 'style.css'}
+         '/history.js': 'history.js', '/theme.js': 'theme.js', '/style.css': 'style.css', '/favicon.svg': 'favicon.svg'}
 HISTORY_INTERVAL = 600
-MIME = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}
+MIME = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css', 'svg': 'image/svg+xml'}
 
 
 def allowed_host(header, bind_host, local_address, extra=()):

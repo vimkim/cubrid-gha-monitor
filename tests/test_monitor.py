@@ -7,7 +7,7 @@ from unittest.mock import patch
 from monitor.demo import fixture
 from monitor.github import GitHub, GitHubAPIError, GitHubRateLimitError, SnapshotCache
 from monitor.model import iso, snapshot, state
-from monitor.server import allowed_host, collect_snapshot, safe_snapshot, stale_after_seconds
+from monitor.server import PAGES, STATIC, allowed_host, collect_snapshot, safe_snapshot, stale_after_seconds
 
 NOW = 1800000000
 CAPS = {'build': 8, 'general': 174, 'light': 20}
@@ -506,9 +506,6 @@ class AcquisitionTests(unittest.TestCase):
             cache.stop()
 
 
-if __name__ == '__main__': unittest.main()
-
-
 class AllowedHostTest(unittest.TestCase):
     def test_bind_and_loopback_names(self):
         self.assertTrue(allowed_host('192.168.4.2:8765', '192.168.4.2', '192.168.4.2'))
@@ -521,3 +518,14 @@ class AllowedHostTest(unittest.TestCase):
         self.assertTrue(allowed_host('dev2.example.ts.net:8765', '192.168.4.2', '192.168.4.2', extra))
         self.assertTrue(allowed_host('DEV2.example.ts.net', '192.168.4.2', '192.168.4.2', extra))
         self.assertFalse(allowed_host('other.example.ts.net:8765', '192.168.4.2', '192.168.4.2', extra))
+
+
+class StaticAssetsTest(unittest.TestCase):
+    def test_pages_assets_exist_including_theme(self):
+        self.assertEqual(PAGES.get('/theme.js'), 'theme.js')
+        for filename in PAGES.values():
+            self.assertTrue((STATIC / filename).is_file(), f'missing static asset: {filename}')
+
+
+if __name__ == '__main__':
+    unittest.main()
