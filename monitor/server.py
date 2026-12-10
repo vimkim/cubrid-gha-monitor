@@ -1,4 +1,6 @@
 import argparse
+import base64
+import hashlib
 import json
 import logging
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -7,19 +9,74 @@ from pathlib import Path
 import socket
 import sqlite3
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
+from .api import (
+    build_healthz_response,
+    build_pools_response,
+    build_pr_response,
+    build_queue_response,
+    build_run_response,
+    parse_bool_param,
+    safe_snapshot,
+)
 from .demo import fixture, history_fixture
 from .github import GitHub, SnapshotCache
 from .history import History
-from .model import snapshot, stamp, unknown
+from .model import snapshot
 from .observations import ObservationStore, cache_path
 
-STATIC = Path(__file__).resolve().parent.parent / 'static'
-PAGES = {'/': 'index.html', '/queue': 'queue.html', '/history': 'history.html', '/app.js': 'app.js', '/queue.js': 'queue.js',
-         '/history.js': 'history.js', '/theme.js': 'theme.js', '/style.css': 'style.css', '/favicon.svg': 'favicon.svg'}
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = ROOT / 'static'
+DOCS = ROOT / 'docs'
+SKILL_FILE = ROOT / 'skills' / 'cubrid-gha-monitor' / 'SKILL.md'
+
+PAGES = {
+    '/': 'index.html',
+    '/queue': 'queue.html',
+    '/history': 'history.html',
+    '/skill': 'skill.html',
+    '/app.js': 'app.js',
+    '/queue.js': 'queue.js',
+    '/history.js': 'history.js',
+    '/skill.js': 'skill.js',
+    '/theme.js': 'theme.js',
+    '/style.css': 'style.css',
+    '/favicon.svg': 'favicon.svg',
+}
 HISTORY_INTERVAL = 600
 MIME = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css', 'svg': 'image/svg+xml'}
+
+DEFAULT_POLICY = (
+    "default-src 'self'; connect-src 'self'; style-src 'self'; "
+    "script-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+)
+ARCHIFY_THEME_DEFAULT = "let theme = 'auto';"
+ARCHIFY_THEME_LIGHT = "let theme = 'light';"
+ARCHITECTURE_POLICY = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+SCALAR_SCRIPT = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.87.0/dist/browser/standalone.js'
+SCALAR_INTEGRITY = 'sha384-+sgZYb2eSTs2GLw3iFI0qYbCoogQntMNTpDj7r+JdL53zyrzVGjlh2zhF9SPmc7M'
+SCALAR_INIT = (
+    "Scalar.createApiReference('#app', {url: '/openapi.json', darkMode: false, "
+    "withDefaultFonts: false, hideClientButton: true, showDeveloperTools: 'never', "
+    "agent: {disabled: true}, telemetry: false});"
+)
+API_DOCS_PAGE = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CUBRID GHA Monitor API</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"></head><body><div id="app"></div>
+<script src="{SCALAR_SCRIPT}" integrity="{SCALAR_INTEGRITY}" crossorigin="anonymous"></script>
+<script>{SCALAR_INIT}</script></body></html>""".encode()
+_SCALAR_INIT_HASH = base64.b64encode(hashlib.sha256(SCALAR_INIT.encode()).digest()).decode()
+API_DOCS_POLICY = (
+    f"default-src 'none'; script-src https://cdn.jsdelivr.net 'sha256-{_SCALAR_INIT_HASH}'; "
+    "style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; "
+    "connect-src 'self'; worker-src blob:; base-uri 'none'; "
+    "form-action 'none'; frame-ancestors 'none'"
+)
 
 
 def allowed_host(header, bind_host, local_address, extra=()):
@@ -34,28 +91,6 @@ def _env_hosts():
 
 def stale_after_seconds(interval):
     return max(180, int(interval) * 2 + 60)
-
-
-def safe_snapshot(value, error, now, stale_after=180):
-    if not value:
-        return value
-    if error:
-        reason = ('refresh_failed', '최근 갱신 실패')
-    elif not value['coverage']:
-        reason = ('coverage', '활성 작업 수집 불완전')
-    elif now - (stamp(value['observed_at']) or 0) > stale_after:
-        reason = ('stale', '관측 데이터가 오래됨')
-    else:
-        return value
-    def suppress(item):
-        if isinstance(item, dict):
-            if item.get('kind') == 'window':
-                return unknown(*reason)
-            return {key: suppress(val) for key, val in item.items()}
-        if isinstance(item, list):
-            return [suppress(val) for val in item]
-        return item
-    return suppress(value)
 
 
 def render_snapshot(raw, observed_at, capacities):
@@ -79,6 +114,148 @@ def collect_snapshot(github, demo, capacities, store=None, auto=False):
         except sqlite3.Error as exc:
             logging.warning('Could not save GitHub observation: %s', exc)
     return value
+
+
+def create_server(host, port, cache, history_cache, *, stale_after=180, allow_host=()):
+    extra_hosts = tuple(allow_host)
+
+    class Handler(BaseHTTPRequestHandler):
+        def _allowed_host(self):
+            return allowed_host(self.headers.get('Host', ''), host, self.connection.getsockname()[0], extra_hosts)
+
+        def _json(self, status, payload, *, cors=False):
+            body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            self.respond(body, 'application/json; charset=utf-8', status=status, cors=cors)
+
+        def do_GET(self):
+            if not self._allowed_host():
+                self.send_error(403)
+                return
+            parts = urlsplit(self.path)
+            path = parts.path
+            query = parse_qs(parts.query, keep_blank_values=True)
+
+            if path == '/healthz':
+                value, error, loading = cache.get()
+                status, payload = build_healthz_response(value, error, loading, time.time(), stale_after=stale_after)
+                self._json(status, payload, cors=True)
+            elif path == '/api/queue':
+                value, error, loading = cache.get()
+                status, payload = build_queue_response(
+                    value, error, loading, cache.meta(), query, time.time(), stale_after=stale_after,
+                )
+                self._json(status, payload, cors=True)
+            elif path == '/api/pools':
+                value, error, loading = cache.get()
+                status, payload = build_pools_response(
+                    value, error, loading, cache.meta(), time.time(), stale_after=stale_after,
+                )
+                self._json(status, payload, cors=True)
+            elif path.startswith('/api/prs/'):
+                raw_pr = path[len('/api/prs/'):]
+                if not raw_pr.isdigit() or int(raw_pr) <= 0:
+                    self._json(400, {'error': 'PR 번호는 양의 정수여야 합니다'}, cors=True)
+                    return
+                include_jobs, err = parse_bool_param(query, 'include_jobs', default=False)
+                if err:
+                    self._json(400, {'error': err}, cors=True)
+                    return
+                value, error, loading = cache.get()
+                status, payload = build_pr_response(
+                    value, error, loading, cache.meta(), int(raw_pr), include_jobs, time.time(), stale_after=stale_after,
+                )
+                self._json(status, payload, cors=True)
+            elif path.startswith('/api/runs/'):
+                raw_run = path[len('/api/runs/'):]
+                if not raw_run.isdigit() or int(raw_run) <= 0:
+                    self._json(400, {'error': 'run_id는 양의 정수여야 합니다'}, cors=True)
+                    return
+                include_jobs, err = parse_bool_param(query, 'include_jobs', default=True)
+                if err:
+                    self._json(400, {'error': err}, cors=True)
+                    return
+                value, error, loading = cache.get()
+                status, payload = build_run_response(
+                    value, error, loading, cache.meta(), int(raw_run), include_jobs, time.time(), stale_after=stale_after,
+                )
+                self._json(status, payload, cors=True)
+            elif path == '/api/snapshot':
+                value, error, loading = cache.get()
+                self._json(200, {
+                    'snapshot': safe_snapshot(value, error, time.time(), stale_after=stale_after),
+                    'error': error,
+                    'loading': loading,
+                    'refresh': cache.meta(),
+                }, cors=True)
+            elif path == '/api/history':
+                value, error, loading = history_cache.get()
+                self._json(200, {
+                    'history': value,
+                    'error': error,
+                    'loading': loading,
+                    'refresh': history_cache.meta(),
+                }, cors=True)
+            elif path == '/openapi.json':
+                try:
+                    data = (DOCS / 'openapi.json').read_bytes()
+                except OSError:
+                    self.send_error(404)
+                    return
+                self.respond(data, 'application/json; charset=utf-8', cors=True)
+            elif path == '/api-docs':
+                self.respond(API_DOCS_PAGE, 'text/html; charset=utf-8', csp=API_DOCS_POLICY)
+            elif path == '/architecture':
+                try:
+                    text = (DOCS / 'architecture.html').read_text(encoding='utf-8')
+                except OSError:
+                    self.send_error(404)
+                    return
+                body = text.replace(ARCHIFY_THEME_DEFAULT, ARCHIFY_THEME_LIGHT, 1).encode('utf-8')
+                self.respond(body, 'text/html; charset=utf-8', csp=ARCHITECTURE_POLICY)
+            elif path == '/skill/SKILL.md':
+                try:
+                    data = SKILL_FILE.read_bytes()
+                except OSError:
+                    self.send_error(404)
+                    return
+                extra = {'Content-Disposition': 'attachment; filename="SKILL.md"'} if query.get('download') == ['1'] else None
+                self.respond(data, 'text/markdown; charset=utf-8', cors=True, extra_headers=extra)
+            elif path in PAGES:
+                name = PAGES[path]
+                self.respond((STATIC / name).read_bytes(), MIME[name.rsplit('.', 1)[1]] + '; charset=utf-8')
+            else:
+                self.send_error(404)
+
+        def do_POST(self):
+            if not self._allowed_host():
+                self.send_error(403)
+                return
+            path = urlsplit(self.path).path
+            if path in ('/api/refresh', '/api/history/refresh'):
+                triggered, loading = (cache if path == '/api/refresh' else history_cache).trigger()
+                self._json(200, {'triggered': triggered, 'loading': loading}, cors=False)
+            else:
+                self.send_error(404)
+
+        def respond(self, data, mime, *, status=200, csp=None, cors=False, extra_headers=None):
+            self.send_response(status)
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Content-Security-Policy', csp or DEFAULT_POLICY)
+            if cors:
+                self.send_header('Access-Control-Allow-Origin', '*')
+            if extra_headers:
+                for key, value in extra_headers.items():
+                    self.send_header(key, value)
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    return ThreadingHTTPServer((host, port), Handler)
 
 
 def main():
@@ -129,61 +306,7 @@ def main():
         rate_limit_getter=(lambda: (github.rate_limit_remaining, github.rate_limit_reset)) if not args.demo else None,
     )
 
-    class Handler(BaseHTTPRequestHandler):
-        def _allowed_host(self):
-            return allowed_host(self.headers.get('Host', ''), args.host, self.connection.getsockname()[0], args.allow_host)
-
-        def do_GET(self):
-            if not self._allowed_host():
-                self.send_error(403)
-                return
-            path = urlsplit(self.path).path
-            if path == '/api/snapshot':
-                value, error, loading = cache.get()
-                payload = json.dumps({
-                    'snapshot': safe_snapshot(value, error, time.time(), stale_after=stale_after),
-                    'error': error,
-                    'loading': loading,
-                    'refresh': cache.meta(),
-                }, ensure_ascii=False).encode()
-                self.respond(payload, 'application/json; charset=utf-8')
-            elif path == '/api/history':
-                value, error, loading = history_cache.get()
-                payload = json.dumps({'history': value, 'error': error, 'loading': loading,
-                                      'refresh': history_cache.meta()}, ensure_ascii=False).encode()
-                self.respond(payload, 'application/json; charset=utf-8')
-            elif path in PAGES:
-                name = PAGES[path]
-                self.respond((STATIC / name).read_bytes(), MIME[name.rsplit('.', 1)[1]] + '; charset=utf-8')
-            else:
-                self.send_error(404)
-
-        def do_POST(self):
-            if not self._allowed_host():
-                self.send_error(403)
-                return
-            path = urlsplit(self.path).path
-            if path in ('/api/refresh', '/api/history/refresh'):
-                triggered, loading = (cache if path == '/api/refresh' else history_cache).trigger()
-                payload = json.dumps({'triggered': triggered, 'loading': loading}, ensure_ascii=False).encode()
-                self.respond(payload, 'application/json; charset=utf-8')
-            else:
-                self.send_error(404)
-
-        def respond(self, data, mime):
-            self.send_response(200)
-            self.send_header('Content-Type', mime)
-            self.send_header('Content-Length', str(len(data)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Content-Security-Policy', "default-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'")
-            self.end_headers()
-            try:
-                self.wfile.write(data)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-
-    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
+    with create_server(args.host, args.port, cache, history_cache, stale_after=stale_after, allow_host=args.allow_host) as server:
         notify_socket = os.environ.pop('NOTIFY_SOCKET', '')
         bound_host, bound_port = server.server_address
         host = bound_host if notify_socket else args.host

@@ -1,0 +1,641 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CUBRID GHA Monitor API",
+    "version": "1.0.0",
+    "description": "HTTP JSON API for CUBRID `gha-ci.yml` queue rank, runner pool usage, and completion forecasts on dev2.\n\n- Read-only GET endpoints send `Access-Control-Allow-Origin: *` and require no authentication on the team network.\n- Prefer `/api/prs/{pr}`, `/api/queue`, `/api/pools`, and `/api/runs/{run_id}` for scripts and agents. `/api/snapshot` returns the full cached state (~2.6 MB).\n- All timestamps are UTC ISO 8601 strings. Forecast fields use `kind: \"window\"` when valid and `kind: \"unknown\"` when data is stale, incomplete, or lacks history.\n- Web dashboard: [/](/), Agent Skill: [/skill](/skill), Architecture: [/architecture](/architecture)."
+  },
+  "servers": [
+    {
+      "url": "http://192.168.4.2:8765",
+      "description": "Team-network service on dev2."
+    },
+    {
+      "url": "http://127.0.0.1:8765",
+      "description": "Local loopback address on dev2."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Forecast",
+      "description": "Active queue rank, runner pool usage, and completion time forecasts derived from the cached snapshot."
+    },
+    {
+      "name": "History",
+      "description": "Completed runs of the server viewer's PRs over the last five days."
+    },
+    {
+      "name": "Control",
+      "description": "Health check and background refresh triggers."
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": ["Control"],
+        "operationId": "getHealthz",
+        "summary": "Service health and cache readiness",
+        "description": "Reports whether the server is running, whether a snapshot is loaded, and whether the current snapshot is stale.",
+        "responses": {
+          "200": {
+            "description": "Health status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthzResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/queue": {
+      "get": {
+        "tags": ["Forecast"],
+        "operationId": "getQueue",
+        "summary": "Active CI queue and FIFO completion forecast",
+        "description": "Lists active runs ordered by FIFO trigger rank with expected, earliest, and latest completion times. Filter by `pr`, `author`, `cbrd`, `run_id`, or `status`.",
+        "parameters": [
+          {
+            "name": "pr",
+            "in": "query",
+            "required": false,
+            "description": "Filter by positive pull request number.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 8906
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "description": "Filter by PR author GitHub login (case-insensitive exact match).",
+            "schema": { "type": "string" },
+            "example": "vimkim"
+          },
+          {
+            "name": "cbrd",
+            "in": "query",
+            "required": false,
+            "description": "Filter by JIRA issue key (`CBRD-28360` or `28360`).",
+            "schema": { "type": "string" },
+            "example": "CBRD-28360"
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": false,
+            "description": "Filter by positive GitHub Actions workflow run ID.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 48476858371
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter active runs by current execution state.",
+            "schema": {
+              "type": "string",
+              "enum": ["all", "running", "waiting"],
+              "default": "all"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered FIFO queue forecast.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or repeated query parameter.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Initial snapshot is not available yet.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnavailableError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pools": {
+      "get": {
+        "tags": ["Forecast"],
+        "operationId": "getPools",
+        "summary": "Runner pool utilization and category breakdown",
+        "description": "Returns configured capacity, running jobs, waiting jobs, category breakdown, and queued runs for `cubrid-arc-build`, `cubrid-arc`, and `cubrid-arc-light`.",
+        "responses": {
+          "200": {
+            "description": "Runner pool state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolsResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Initial snapshot is not available yet.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnavailableError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prs/{pr}": {
+      "get": {
+        "tags": ["Forecast"],
+        "operationId": "getPrStatus",
+        "summary": "Active and recent runs for one PR",
+        "description": "Returns active CI runs with FIFO forecasts and recently completed runs (from the cached recent-100 window) for one pull request.",
+        "parameters": [
+          {
+            "name": "pr",
+            "in": "path",
+            "required": true,
+            "description": "Pull request number.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 8601
+          },
+          {
+            "name": "include_jobs",
+            "in": "query",
+            "required": false,
+            "description": "Include per-job details inside each run (`true` or `false`, default `false`).",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PR CI status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid PR number or `include_jobs` parameter.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Initial snapshot is not available yet.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnavailableError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}": {
+      "get": {
+        "tags": ["Forecast"],
+        "operationId": "getRunStatus",
+        "summary": "Status and jobs for one workflow run",
+        "description": "Returns one active or recently completed workflow run from the cached snapshot, including per-job states by default.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "description": "GitHub Actions workflow run ID.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 103
+          },
+          {
+            "name": "include_jobs",
+            "in": "query",
+            "required": false,
+            "description": "Include per-job details (`true` or `false`, default `true`).",
+            "schema": { "type": "boolean", "default": true }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow run details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid `run_id` or `include_jobs` parameter.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Run ID was not found in the active or recent-100 cached snapshot.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Initial snapshot is not available yet.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnavailableError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshot": {
+      "get": {
+        "tags": ["Forecast"],
+        "operationId": "getSnapshot",
+        "summary": "Full raw dashboard snapshot",
+        "description": "Returns the complete snapshot used by `/` and `/queue`, including all active and recent runs and their job arrays (~2.6 MB).",
+        "responses": {
+          "200": {
+            "description": "Full snapshot wrapper.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history": {
+      "get": {
+        "tags": ["History"],
+        "operationId": "getHistory",
+        "summary": "Completed CI history for the server viewer",
+        "description": "Returns completed `gha-ci.yml` runs for the server's authenticated GitHub user over the last five days. Refreshes on demand every 10 minutes when queried.",
+        "responses": {
+          "200": {
+            "description": "Completed PR history wrapper.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/refresh": {
+      "post": {
+        "tags": ["Control"],
+        "operationId": "triggerSnapshotRefresh",
+        "summary": "Trigger background snapshot collection",
+        "description": "Wakes the snapshot polling thread immediately unless a refresh is running, within the 15-second cooldown, or paused for a GitHub rate limit.",
+        "responses": {
+          "200": {
+            "description": "Trigger outcome.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshTriggerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/refresh": {
+      "post": {
+        "tags": ["Control"],
+        "operationId": "triggerHistoryRefresh",
+        "summary": "Trigger 5-day history collection",
+        "description": "Starts a background refresh of the viewer's 5-day completed CI history unless a refresh is already running or within the 15-second cooldown.",
+        "responses": {
+          "200": {
+            "description": "Trigger outcome.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshTriggerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" }
+        }
+      },
+      "UnavailableError": {
+        "type": "object",
+        "required": ["error", "loading"],
+        "properties": {
+          "error": { "type": "string" },
+          "loading": { "type": "boolean" },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" }
+        }
+      },
+      "RefreshMeta": {
+        "type": "object",
+        "properties": {
+          "duration_ms": { "type": ["integer", "null"] },
+          "next_refresh_at": { "type": ["string", "null"], "format": "date-time" },
+          "consecutive_errors": { "type": "integer" },
+          "interval_seconds": { "type": "integer" },
+          "stale_after_seconds": { "type": "integer" },
+          "rate_limit_remaining": { "type": ["integer", "null"] },
+          "rate_limit_reset_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "WindowOrUnknown": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["window", "observed", "unknown"] },
+          "expected": { "type": "string", "format": "date-time" },
+          "earliest": { "type": "string", "format": "date-time" },
+          "latest": { "type": "string", "format": "date-time" },
+          "at": { "type": ["string", "null"], "format": "date-time" },
+          "samples": { "type": "integer" },
+          "sample_age_seconds": { "type": "integer" },
+          "reason": { "type": "string" },
+          "text": { "type": "string" }
+        }
+      },
+      "RemainingSeconds": {
+        "type": "object",
+        "properties": {
+          "earliest": { "type": "integer", "minimum": 0 },
+          "expected": { "type": "integer", "minimum": 0 },
+          "latest": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "HealthzResponse": {
+        "type": "object",
+        "required": ["ok", "has_snapshot", "loading", "stale", "observed_at", "error"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "has_snapshot": { "type": "boolean" },
+          "loading": { "type": "boolean" },
+          "stale": { "type": "boolean" },
+          "observed_at": { "type": ["string", "null"], "format": "date-time" },
+          "error": { "type": ["string", "null"] }
+        }
+      },
+      "FifoRun": {
+        "type": "object",
+        "properties": {
+          "rank": { "type": ["integer", "null"] },
+          "ahead_runs": { "type": ["integer", "null"] },
+          "id": { "type": "integer" },
+          "attempt": { "type": "integer" },
+          "run_number": { "type": ["integer", "null"] },
+          "pr": { "type": ["integer", "null"] },
+          "cbrd": { "type": ["string", "null"] },
+          "title": { "type": "string" },
+          "author": { "type": ["string", "null"] },
+          "develop_push": { "type": "boolean" },
+          "status": { "type": "string" },
+          "mine": { "type": "boolean" },
+          "triggered_at": { "type": ["string", "null"], "format": "date-time" },
+          "actual_start": { "type": ["string", "null"], "format": "date-time" },
+          "jobs_done": { "type": "integer" },
+          "jobs_total": { "type": "integer" },
+          "jobs_running": { "type": "integer" },
+          "stage": { "type": ["string", "null"] },
+          "assumed_shape": { "type": "boolean" },
+          "finish": { "$ref": "#/components/schemas/WindowOrUnknown" },
+          "shard_start": { "$ref": "#/components/schemas/WindowOrUnknown" },
+          "remaining_seconds": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/RemainingSeconds" },
+              { "type": "null" }
+            ]
+          },
+          "url": { "type": "string", "format": "uri" }
+        }
+      },
+      "QueueResponse": {
+        "type": "object",
+        "properties": {
+          "observed_at": { "type": ["string", "null"], "format": "date-time" },
+          "source": { "type": ["string", "null"] },
+          "coverage": { "type": "boolean" },
+          "stale": { "type": "boolean" },
+          "error": { "type": ["string", "null"] },
+          "loading": { "type": "boolean" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" },
+          "assumption": { "type": ["string", "null"] },
+          "condition": { "type": "object" },
+          "capacities": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" }
+          },
+          "quantiles": {
+            "type": "object",
+            "additionalProperties": { "type": "number" }
+          },
+          "template_jobs": { "type": "integer" },
+          "fallback_groups": { "type": "array", "items": { "type": "string" } },
+          "excluded": { "type": "array", "items": { "type": "object" } },
+          "total_active": { "type": "integer" },
+          "matched": { "type": "integer" },
+          "runs": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FifoRun" }
+          }
+        }
+      },
+      "PoolBreakdown": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "running": { "type": "integer" },
+          "waiting": { "type": "integer" },
+          "runs": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "PoolInfo": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "enum": ["build", "general", "light"] },
+          "label": { "type": "string" },
+          "capacity": { "type": "integer" },
+          "running": { "type": "integer" },
+          "waiting": { "type": "integer" },
+          "condition": { "type": "object" },
+          "breakdown": { "type": "array", "items": { "$ref": "#/components/schemas/PoolBreakdown" } },
+          "entries": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "PoolsResponse": {
+        "type": "object",
+        "properties": {
+          "observed_at": { "type": ["string", "null"], "format": "date-time" },
+          "source": { "type": ["string", "null"] },
+          "coverage": { "type": "boolean" },
+          "stale": { "type": "boolean" },
+          "error": { "type": ["string", "null"] },
+          "loading": { "type": "boolean" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "active_runs": { "type": "integer" },
+              "running_jobs": { "type": "integer" },
+              "waiting_jobs": { "type": "integer" },
+              "total_capacity": { "type": "integer" }
+            }
+          },
+          "pools": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PoolInfo" }
+          }
+        }
+      },
+      "ActiveRunDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/FifoRun" },
+          {
+            "type": "object",
+            "properties": {
+              "stages": { "type": "object" },
+              "next_start": { "$ref": "#/components/schemas/WindowOrUnknown" },
+              "observed_finish": { "$ref": "#/components/schemas/WindowOrUnknown" },
+              "completion": { "$ref": "#/components/schemas/WindowOrUnknown" },
+              "jobs": { "type": "array", "items": { "type": "object" } }
+            }
+          }
+        ]
+      },
+      "CompletedRunDetail": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "attempt": { "type": "integer" },
+          "run_number": { "type": ["integer", "null"] },
+          "pr": { "type": ["integer", "null"] },
+          "cbrd": { "type": ["string", "null"] },
+          "title": { "type": "string" },
+          "author": { "type": ["string", "null"] },
+          "status": { "type": "string" },
+          "conclusion": { "type": ["string", "null"] },
+          "created_at": { "type": ["string", "null"], "format": "date-time" },
+          "actual_start": { "type": ["string", "null"], "format": "date-time" },
+          "completed_at": { "type": ["string", "null"], "format": "date-time" },
+          "stages": { "type": "object" },
+          "failed_jobs": { "type": "array", "items": { "type": "string" } },
+          "url": { "type": "string", "format": "uri" },
+          "jobs": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "PrResponse": {
+        "type": "object",
+        "properties": {
+          "pr": { "type": "integer" },
+          "observed_at": { "type": ["string", "null"], "format": "date-time" },
+          "source": { "type": ["string", "null"] },
+          "coverage": { "type": "boolean" },
+          "stale": { "type": "boolean" },
+          "error": { "type": ["string", "null"] },
+          "loading": { "type": "boolean" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" },
+          "active_runs": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ActiveRunDetail" }
+          },
+          "recent_completed": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CompletedRunDetail" }
+          }
+        }
+      },
+      "RunResponse": {
+        "type": "object",
+        "properties": {
+          "observed_at": { "type": ["string", "null"], "format": "date-time" },
+          "source": { "type": ["string", "null"] },
+          "coverage": { "type": "boolean" },
+          "stale": { "type": "boolean" },
+          "error": { "type": ["string", "null"] },
+          "loading": { "type": "boolean" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" },
+          "run": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/ActiveRunDetail" },
+              { "$ref": "#/components/schemas/CompletedRunDetail" }
+            ]
+          }
+        }
+      },
+      "SnapshotEnvelope": {
+        "type": "object",
+        "properties": {
+          "snapshot": { "type": ["object", "null"] },
+          "error": { "type": ["string", "null"] },
+          "loading": { "type": "boolean" },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" }
+        }
+      },
+      "HistoryEnvelope": {
+        "type": "object",
+        "properties": {
+          "history": { "type": ["object", "null"] },
+          "error": { "type": ["string", "null"] },
+          "loading": { "type": "boolean" },
+          "refresh": { "$ref": "#/components/schemas/RefreshMeta" }
+        }
+      },
+      "RefreshTriggerResponse": {
+        "type": "object",
+        "required": ["triggered", "loading"],
+        "properties": {
+          "triggered": { "type": "boolean" },
+          "loading": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -70,9 +70,28 @@ Tailscale 이름처럼 다른 이름으로도 열려면 이 파일에 `MONITOR_A
 - `just my-ci-history`: 최근 3일(기본) 완료된 내 PR CI 이력을 출력합니다. `--days 1..5`, `--include-cancelled`, `--pr <번호>`, `--json`을 지원합니다.
 - `just my-ci-all`: 진행 중인 내 CI와 최근 1일 완료 이력을 한 번에 요약 출력합니다.
 
+## REST API, 문서, Agent Skill
+
+팀원은 사내 네트워크(`http://192.168.4.2:8765`)에서 인증 없이 읽기 전용 JSON API를 호출할 수 있습니다. 모든 읽기 전용 `GET` API는 `Access-Control-Allow-Origin: *` 헤더를 포함합니다.
+
+- `/api-docs`: Scalar 기반 인터랙티브 OpenAPI 문서(`/openapi.json`)
+- `/skill`: 팀원 에이전트(Claude Code, Codex, Antigravity)용 `SKILL.md` 설치 안내와 `curl` 예시. `/skill/SKILL.md`로 원본을 받고 `?download=1`로 첨부 다운로드합니다.
+- `/architecture`: Archify로 생성한 서비스 구조·수집·FIFO 모델 설명 페이지(`just docs`로 `docs/architecture.html` 재생성)
+
+주요 경량 엔드포인트(캐시된 스냅샷 재사용, 추가 GitHub API 호출 없음):
+
+- `GET /healthz`: 서버 상태, 스냅샷 적재 여부, stale 여부
+- `GET /api/prs/<pr>`: 특정 PR의 활성 실행(FIFO 순번, 예상 종료, 남은 초)과 최근 완료 실행(`?include_jobs=true` 지원)
+- `GET /api/queue`: 전체 활성 FIFO 대기열과 완료 예상(`pr`, `author`, `cbrd`, `run_id`, `status` 필터 지원)
+- `GET /api/pools`: `cubrid-arc-build`, `cubrid-arc`, `cubrid-arc-light` 풀별 사용률과 대기 내역
+- `GET /api/runs/<run_id>`: 특정 워크플로우 실행 상세와 작업 목록
+- `POST /api/refresh`: 백그라운드 수집 즉시 깨우기(15초 쿨다운)
+
+개별 테스트케이스의 flaky 여부나 실패 원인 진단은 이 서버가 아니라 CUBRID TC Health(`http://192.168.4.2:8772/`)에서 조회합니다.
+
 ## 확인
 
-`just test`는 표준 라이브러리 단위 테스트를 실행합니다. `just smoke`는 별도로 설치된 Playwright와 Chromium을 사용해 데모를 헤드리스로 확인합니다. 다른 설치 경로는 `PLAYWRIGHT_MODULE=/absolute/path/to/playwright just smoke`로 지정합니다.
+`just test`는 표준 라이브러리 단위 테스트를 실행합니다. `just smoke`는 별도로 설치된 Playwright와 Chromium을 사용해 데모를 헤드리스로 확인합니다. `just docs`는 `docs/architecture.archify.md`에서 `docs/architecture.html`을 다시 빌드합니다. 다른 설치 경로는 `PLAYWRIGHT_MODULE=/absolute/path/to/playwright just smoke`로 지정합니다.
 
 선택적으로 프로젝트 디렉터리에 테스트 도구를 설치할 수 있습니다. 애플리케이션 실행에는 필요하지 않습니다.
 

@@ -24,6 +24,7 @@
       </div>
       <div class="top-status">
         <div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div>
+        <a class="skill-btn" href="/skill">Agent Skill</a>
         <button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button>
         <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환">
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -74,7 +75,10 @@
       </div>
       <div id="queue-notes" class="queue-notes"></div>
     </section>
-    <footer>FIFO는 사용자 가정이며 GitHub가 보장하지 않습니다. 작업 시간은 최근 14일 성공 작업의 중앙값(범위는 10~90 백분위수)이고, 취소·실패·재실행·새 트리거·러너 장애는 예측하지 않습니다.</footer>
+    <footer>
+      <p>FIFO는 사용자 가정이며 GitHub가 보장하지 않습니다. 작업 시간은 최근 14일 성공 작업의 중앙값(범위는 10~90 백분위수)이고, 취소·실패·재실행·새 트리거·러너 장애는 예측하지 않습니다.</p>
+      <p class="footer-links"><a href="/architecture">Architecture</a> · <a href="/api-docs">API Docs</a></p>
+    </footer>
   </main>
 </body>
 </html>

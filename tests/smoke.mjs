@@ -225,8 +225,53 @@ try {
   await page.route('**/api/snapshot', route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({snapshot: null, error: 'offline', loading: false})}));
   await page.reload();
   await page.getByText('GitHub 데이터를 읽지 못했습니다: offline').waitFor();
+  await page.unroute('**/api/snapshot');
   assert.deepEqual(errors, []);
-  console.log('Headless smoke passed: demo, theme toggle, overview, pools breakdown, queue track, forecasts, completed history, stale and partial data, filters, author grouping, develop pushes, persistence, details, mobile, errors.');
+
+  // Root footer links and Agent Skill button
+  const rootFooterLinks = await page.locator('footer .footer-links a').allTextContents();
+  assert.deepEqual(rootFooterLinks, ['Architecture', 'API Docs']);
+
+  // /skill page (light default even with dark OS colorScheme, target switcher, PR curl, mobile)
+  await page.getByRole('link', {name: 'Agent Skill'}).click();
+  await page.waitForURL(/\/skill$/);
+  await page.getByText('name: cubrid-gha-monitor').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme || 'light'), 'light');
+  await page.locator('#install-targets button', {hasText: 'Codex · 공용'}).click();
+  assert.match(await page.locator('#install-cmd').innerText(), /\.agents\/skills\/cubrid-gha-monitor/);
+  await page.locator('#skill-pr').fill('8601');
+  assert.match(await page.locator('#curl-list').innerText(), /\/api\/prs\/8601/);
+  await page.screenshot({path: '/tmp/cubrid-gha-monitor-skill-light.png', fullPage: true});
+
+  await page.locator('#theme-toggle').click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  await page.screenshot({path: '/tmp/cubrid-gha-monitor-skill-dark.png', fullPage: true});
+  await page.locator('#theme-toggle').click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme || 'light'), 'light');
+
+  await page.setViewportSize({width: 390, height: 844});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'skill page must fit 390px viewport');
+  await page.screenshot({path: '/tmp/cubrid-gha-monitor-skill-mobile.png', fullPage: true});
+  await page.setViewportSize({width: 1440, height: 1000});
+  assert.deepEqual(errors, []);
+
+  // /architecture page (served in light theme with dark OS colorScheme)
+  await page.goto(`${url}/architecture`);
+  await page.locator('.diagram-title', {hasText: 'CUBRID GHA Monitor 구성'}).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme || 'light'), 'light');
+  await page.screenshot({path: '/tmp/cubrid-gha-monitor-architecture-light.png', fullPage: false});
+  assert.deepEqual(errors, []);
+
+  // /api-docs page (Scalar in light theme with dark OS colorScheme)
+  await page.goto(`${url}/api-docs`);
+  await page.getByText('CUBRID GHA Monitor API').first().waitFor({timeout: 15000});
+  await page.getByText('/api/queue').first().waitFor({timeout: 15000});
+  const isDarkScalar = await page.evaluate(() => document.body.classList.contains('dark-mode'));
+  assert.equal(isDarkScalar, false, 'Scalar /api-docs must open in light mode');
+  await page.screenshot({path: '/tmp/cubrid-gha-monitor-api-docs-light.png', fullPage: false});
+  assert.deepEqual(errors, []);
+
+  console.log('Headless smoke passed: demo, theme toggle, overview, pools breakdown, queue track, forecasts, completed history, stale and partial data, filters, author grouping, develop pushes, persistence, details, mobile, skill, architecture, api-docs, errors.');
 } finally {
   if (browser) await browser.close();
   server.kill('SIGTERM');

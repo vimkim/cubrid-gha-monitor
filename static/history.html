@@ -24,6 +24,7 @@
       </div>
       <div class="top-status">
         <div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div>
+        <a class="skill-btn" href="/skill">Agent Skill</a>
         <button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button>
         <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환">
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -74,7 +75,10 @@
       </div>
       <div id="history-notes" class="queue-notes"></div>
     </section>
-    <footer>완료 시각은 실행의 마지막 갱신 시각입니다. 결과 없이 넘어간(skipped) 실행은 제외하며, 재실행된 실행은 마지막 시도만 표시합니다. 이 페이지를 열어 둔 동안에만 10분마다 GitHub에서 다시 수집합니다.</footer>
+    <footer>
+      <p>완료 시각은 실행의 마지막 갱신 시각입니다. 결과 없이 넘어간(skipped) 실행은 제외하며, 재실행된 실행은 마지막 시도만 표시합니다. 이 페이지를 열어 둔 동안에만 10분마다 GitHub에서 다시 수집합니다.</p>
+      <p class="footer-links"><a href="/architecture">Architecture</a> · <a href="/api-docs">API Docs</a></p>
+    </footer>
   </main>
 </body>
 </html>

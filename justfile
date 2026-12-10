@@ -123,3 +123,8 @@ test:
 [positional-arguments]
 smoke *args:
     utils/smoke.sh "$@"
+
+# Rebuild docs/architecture.html from its archify source.
+[group('docs')]
+docs:
+    utils/build-docs.sh

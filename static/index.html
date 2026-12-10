@@ -24,6 +24,7 @@
       </div>
       <div class="top-status">
         <div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div>
+        <a class="skill-btn" href="/skill">Agent Skill</a>
         <button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button>
         <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환">
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -92,7 +93,10 @@
       </div>
       <div id="recent" class="run-list"></div>
     </section>
-    <footer>대기 순서는 관측된 작업의 생성 시각과 FIFO 시뮬레이션을 기준으로 한 모델입니다. 예상 시간은 추가 작업과 러너 장애를 예측하지 않습니다.</footer>
+    <footer>
+      <p>대기 순서는 관측된 작업의 생성 시각과 FIFO 시뮬레이션을 기준으로 한 모델입니다. 예상 시간은 추가 작업과 러너 장애를 예측하지 않습니다.</p>
+      <p class="footer-links"><a href="/architecture">Architecture</a> · <a href="/api-docs">API Docs</a></p>
+    </footer>
   </main>
 </body>
 </html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Agent Skill · CUBRID CI 현황</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/skill.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+  <header class="topbar">
+    <div class="wrap top-inner">
+      <div class="top-left">
+        <a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a>
+        <nav class="nav" aria-label="주요 메뉴">
+          <a href="/">실행 현황</a>
+          <a href="/queue">완료 예상</a>
+          <a href="/history">최근 완료</a>
+        </nav>
+      </div>
+      <div class="top-status">
+        <a class="skill-btn" href="/skill" aria-current="page">Agent Skill</a>
+        <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7z"/>
+          </svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="8" cy="8" r="3"/>
+            <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
+          </svg>
+          <span class="theme-label">다크</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main-content" class="wrap">
+    <section class="intro">
+      <div>
+        <h1>Agent Skill 및 REST API 연동</h1>
+        <p>사내 VPN에서 Claude Code, Codex, Antigravity 에이전트나 curl 스크립트로 내 PR의 CI 대기 순번과 예상 완료 시각을 조회합니다.</p>
+      </div>
+      <div class="intro-note">
+        <span>GitHub 토큰 불필요</span>
+        <small>읽기 전용 GET API · CORS 허용</small>
+      </div>
+    </section>
+
+    <div class="skill-actions">
+      <a class="btn-primary" href="/skill/SKILL.md?download=1" download="SKILL.md">SKILL.md 다운로드</a>
+      <button id="copy-skill-md" class="btn-secondary" type="button">SKILL.md 전체 복사</button>
+      <a class="btn-secondary" href="/skill/SKILL.md">원본 보기</a>
+      <a class="btn-secondary" href="/api-docs">API 문서</a>
+    </div>
+
+    <section class="skill-panel" aria-labelledby="install-heading">
+      <div class="section-title">
+        <div><h2 id="install-heading">1. 에이전트에 스킬 설치</h2></div>
+        <p>설치 대상을 고른 뒤 터미널에서 한 줄을 실행합니다</p>
+      </div>
+      <div id="install-targets" class="seg" role="group" aria-label="스킬 설치 경로 선택">
+        <button type="button" data-target="claude" aria-pressed="true">Claude Code</button>
+        <button type="button" data-target="agents" aria-pressed="false">Codex · 공용</button>
+        <button type="button" data-target="project" aria-pressed="false">프로젝트 로컬</button>
+      </div>
+      <div class="code-box">
+        <pre><code id="install-cmd"></code></pre>
+        <button id="copy-install-cmd" class="code-copy-btn" type="button">복사</button>
+      </div>
+      <p id="install-note" class="skill-note"></p>
+    </section>
+
+    <section class="skill-panel" aria-labelledby="curl-heading">
+      <div class="section-title">
+        <div><h2 id="curl-heading">2. curl로 바로 조회</h2></div>
+        <p>전체 스냅샷(~2.6 MB) 대신 목적별 경량 엔드포인트를 제공합니다</p>
+      </div>
+      <div class="skill-pr-row">
+        <label>PR 번호
+          <input id="skill-pr" type="search" inputmode="numeric" value="8906" placeholder="예: 8906">
+        </label>
+        <label>GitHub 아이디
+          <input id="skill-author" type="search" value="vimkim" placeholder="예: vimkim">
+        </label>
+      </div>
+      <div id="curl-list" class="curl-list"></div>
+    </section>
+
+    <section class="skill-panel" aria-labelledby="examples-heading">
+      <div class="section-title">
+        <div><h2 id="examples-heading">3. 질문 예시와 범위</h2></div>
+        <p>이 서버는 CI 대기 순번과 완료 예상을 제공합니다</p>
+      </div>
+      <div class="queue-table">
+        <table>
+          <thead>
+            <tr>
+              <th>질문</th>
+              <th>에이전트가 호출하는 API</th>
+              <th>응답 내용</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>PR #8906에 /run all 돌렸는데 언제 끝나?</td>
+              <td><code>GET /api/prs/8906</code></td>
+              <td>대기 순번, 현재 단계, 예상 종료 시각(10·50·90 백분위수), 남은 초</td>
+            </tr>
+            <tr>
+              <td>내가 올린 PR들 CI 현황 알려줘</td>
+              <td><code>GET /api/queue?author=vimkim</code></td>
+              <td>작성자별 활성 실행 목록과 FIFO 순번</td>
+            </tr>
+            <tr>
+              <td>지금 러너 풀에 대기 많아?</td>
+              <td><code>GET /api/pools</code></td>
+              <td>build, general, light 풀별 실행·대기 작업 수와 용량</td>
+            </tr>
+            <tr>
+              <td>방금 /run shell 댓글 달았는데 갱신해줘</td>
+              <td><code>POST /api/refresh</code></td>
+              <td>백그라운드 수집 즉시 깨우기(15초 쿨다운)</td>
+            </tr>
+            <tr>
+              <td>이 TC가 flaky인지 확인해줘</td>
+              <td><a href="http://192.168.4.2:8772/" target="_blank" rel="noopener noreferrer">CUBRID TC Health (:8772)</a></td>
+              <td>TC flaky 판정과 실패 원인은 TC Health 서비스에서 제공합니다</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="skill-panel" aria-labelledby="preview-heading">
+      <div class="section-title">
+        <div><h2 id="preview-heading">4. SKILL.md 전문</h2></div>
+        <p><a href="/skill/SKILL.md">/skill/SKILL.md</a>에서 실시간으로 읽습니다</p>
+      </div>
+      <pre id="skill-preview" class="skill-preview"><code>불러오는 중...</code></pre>
+    </section>
+
+    <footer>
+      <p>제공된 SKILL.md는 GitHub 토큰 없이 사내 네트워크의 GHA Monitor REST API만 조회합니다.</p>
+      <p class="footer-links"><a href="/architecture">Architecture</a> · <a href="/api-docs">API Docs</a></p>
+    </footer>
+  </main>
+</body>
+</html>
