@@ -1,25 +1,25 @@
 ---
 name: cubrid-gha-monitor
-description: Query the dev2 CUBRID GHA monitor REST API (http://192.168.4.2:8765) for live GitHub Actions queue rank, runner pool congestion, and FIFO completion ETA after running `/run all` or `/run shell` on a CUBRID PR. Use when a user asks when their CI will finish, how many runs are ahead in the queue, or whether runners are congested.
+description: Query the CUBRID GHA monitor REST API (http://127.0.0.1:8765) for live GitHub Actions queue rank, runner pool congestion, and FIFO completion ETA after running `/run all` or `/run shell` on a CUBRID PR. Use when a user asks when their CI will finish, how many runs are ahead in the queue, or whether runners are congested.
 ---
 
 # cubrid-gha-monitor
 
-Check live `CUBRID/cubrid` `gha-ci.yml` queue rank, runner pool congestion, and completion-time forecasts using `curl` against the dev2 monitor API. No GitHub token or local install is required on the caller side.
+Check live `CUBRID/cubrid` `gha-ci.yml` queue rank, runner pool congestion, and completion-time forecasts using `curl` against the monitor REST API. No GitHub token or local install is required on the caller side.
 
-Base URL: `CUBRID_GHA_MONITOR_URL` (default `http://192.168.4.2:8765`).
+Base URL: `CUBRID_GHA_MONITOR_URL` (default `http://127.0.0.1:8765`).
 
 ## 1. Choose the narrowest endpoint
 
 | Question | `curl` call |
 | --- | --- |
-| When will PR `#N` finish? | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/prs/<N>"` |
-| Active runs by GitHub author | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/queue?author=<LOGIN>"` |
-| Active runs by JIRA key | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/queue?cbrd=CBRD-<ID>"` |
-| Full active FIFO queue | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/queue"` |
-| Runner pool utilization and waiting jobs | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/pools"` |
-| One workflow run with job breakdown | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/runs/<RUN_ID>"` |
-| Wake background refresh (15s cooldown) | `curl -fsS -X POST "${CUBRID_GHA_MONITOR_URL:-http://192.168.4.2:8765}/api/refresh"` |
+| When will PR `#N` finish? | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/prs/<N>"` |
+| Active runs by GitHub author | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/queue?author=<LOGIN>"` |
+| Active runs by JIRA key | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/queue?cbrd=CBRD-<ID>"` |
+| Full active FIFO queue | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/queue"` |
+| Runner pool utilization and waiting jobs | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/pools"` |
+| One workflow run with job breakdown | `curl -fsS "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/runs/<RUN_ID>"` |
+| Wake background refresh (15s cooldown) | `curl -fsS -X POST "${CUBRID_GHA_MONITOR_URL:-http://127.0.0.1:8765}/api/refresh"` |
 
 Avoid `/api/snapshot` unless you need every raw job across ~100 runs (~2.6 MB). Pass `?include_jobs=true` to `/api/prs/<N>` only when you need individual shard names and states.
 
@@ -41,5 +41,5 @@ Avoid `/api/snapshot` unless you need every raw job across ~100 runs (~2.6 MB). 
 ## 3. Scope and caveats
 
 - **FIFO is an assumption, not a GitHub guarantee.** GitHub runner scheduling, cancellations, failures, reruns, new triggers, other repositories sharing runners, and runner outages can shift actual finish times.
-- **No TC flakiness data here.** This service tracks CI queue rank, runner pool load, and completion ETA. For testcase flakiness, blockers, or failure diagnosis, query CUBRID TC Health at `http://192.168.4.2:8772/` (`GET /api/v1/diagnose?case=<CASE>` or `GET /api/v1/pr/<N>`).
-- Interactive API docs: `http://192.168.4.2:8765/api-docs` (`GET /openapi.json`).
+- **No TC flakiness data here.** This service tracks CI queue rank, runner pool load, and completion ETA. For testcase flakiness, blockers, or failure diagnosis, query CUBRID TC Health (`GET /api/v1/diagnose?case=<CASE>` or `GET /api/v1/pr/<N>`, port `8772` or `CUBRID_TC_HEALTH_URL`).
+- Interactive API docs: `http://127.0.0.1:8765/api-docs` (`GET /openapi.json`).

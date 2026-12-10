@@ -38,7 +38,9 @@ Linux에서 systemd 사용자 서비스 관리자가 실행 중이면 `just up`�
 
 세 시작 명령은 현재 사용자의 `cubrid-gha-monitor.service`를 공유합니다. 영구 유닛(`just install`) 설치 후 `just up-dev2`, `just up-for-all`, 또는 `just up --host ... --port ... --interval 600`을 실행하면 `service.env`를 갱신하고 서비스를 재시작합니다. 재시작만 하려면 `just restart`를 실행합니다. 임시 실행(`just install` 미설치) 중 시작 옵션을 바꾸려면 `just down`으로 종료한 뒤 `just up --port 9000`처럼 다시 시작합니다.
 
-업데이트 후 새 코드를 반영하려면 `just sync`를 실행합니다. 설치된 유닛이 실행 중일 때만 재시작하고, 멈춰 있으면 그대로 둡니다. 설치된 유닛 없이 임시 서비스로 실행 중이면 재시작하지 않고 종료 코드 2로 끝납니다.
+업데이트 후 새 코드를 반영하려면 `just sync`를 실행합니다. 번들 Agent Skill(`skills/cubrid-gha-monitor/SKILL.md`)을 갱신하고, 설치된 유닛이 실행 중일 때만 재시작하며 멈춰 있으면 그대로 둡니다. 설치된 유닛 없이 임시 서비스로 실행 중이면 재시작하지 않고 종료 코드 2로 끝납니다.
+
+스킬만 따로 설치하거나 갱신하려면 `just install-skills`를 실행합니다. `CUBRID_GHA_MONITOR_URL`, `MONITOR_PUBLIC_URL`, 또는 `service.env`의 `MONITOR_HOST`/`MONITOR_PORT`를 자동 감지해 `~/.agents/skills/cubrid-gha-monitor/SKILL.md`에 반영하고 Claude Code, Codex, Antigravity 스킬 디렉터리에 연결합니다. `just install`과 `just sync`도 이 단계를 함께 실행합니다.
 
 서비스 상세 상태는 `systemctl --user status cubrid-gha-monitor.service`로 확인합니다. 최근 로그는 `just logs`로 확인합니다.
 
@@ -75,7 +77,7 @@ Tailscale 이름처럼 다른 이름으로도 열려면 이 파일에 `MONITOR_A
 팀원은 사내 네트워크(`http://192.168.4.2:8765`)에서 인증 없이 읽기 전용 JSON API를 호출할 수 있습니다. 모든 읽기 전용 `GET` API는 `Access-Control-Allow-Origin: *` 헤더를 포함합니다.
 
 - `/api-docs`: Scalar 기반 인터랙티브 OpenAPI 문서(`/openapi.json`)
-- `/skill`: 팀원 에이전트(Claude Code, Codex, Antigravity)용 `SKILL.md` 설치 안내와 `curl` 예시. `/skill/SKILL.md`로 원본을 받고 `?download=1`로 첨부 다운로드합니다.
+- `/skill`: 팀원 에이전트(Claude Code, Codex, Antigravity)용 `SKILL.md` 설치 안내와 `curl` 예시. `/skill/SKILL.md`로 원본을 받고 `?download=1`로 첨부 다운로드합니다. 요청 `Host`(`X-Forwarded-Proto`) 또는 `MONITOR_PUBLIC_URL`에 맞춰 기본 URL을 동적으로 렌더링합니다.
 - `/architecture`: Archify로 생성한 서비스 구조·수집·FIFO 모델 설명 페이지(`just docs`로 `docs/architecture.html` 재생성)
 
 주요 경량 엔드포인트(캐시된 스냅샷 재사용, 추가 GitHub API 호출 없음):

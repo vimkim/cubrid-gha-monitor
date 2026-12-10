@@ -11,10 +11,10 @@ usage() {
 Usage: utils/service.sh <command> [args...]
 
 Commands:
-  install          Install the persistent systemd user unit and enable it at boot.
+  install          Install the persistent systemd user unit, enable it at boot, and install bundled skills.
   up [args...]     Start or update the background service, then show status.
   restart          Restart the installed background service, then show status.
-  sync             After an update, restart the installed service only if it is running.
+  sync             After an update, update bundled skills and restart the installed service if running.
                    Exits 2 without restarting when it runs as a transient unit.
   down             Stop the background service.
   status           Show service status and dashboard URLs.
@@ -44,6 +44,9 @@ cmd_install() {
     printf '%s\n' "${service//@PATH@/"$escaped_path"}" | install -Dm644 /dev/stdin "$unit_file"
     systemctl --user daemon-reload
     systemctl --user enable --quiet -- "$unit"
+    if [[ "${MONITOR_SKIP_SKILLS:-0}" != "1" ]]; then
+        "$repo_dir/utils/install-skills.sh"
+    fi
     echo 'Monitor unit installed and enabled at boot. Run just up (or just up-dev2 / just up-for-all) when ready to start it.'
 }
 
@@ -134,6 +137,9 @@ cmd_restart() {
 }
 
 cmd_sync() {
+    if [[ "${MONITOR_SKIP_SKILLS:-0}" != "1" ]]; then
+        "$repo_dir/utils/install-skills.sh"
+    fi
     if ! systemctl --user is-active --quiet -- "$unit"; then
         printf '%s is not running; left stopped\n' "$unit"
         return 0

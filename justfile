@@ -64,10 +64,15 @@ serve-dev2 *args:
 demo *args:
     python3 -m monitor.server --host {{host}} --port {{port}} --demo "$@"
 
-# Install the persistent systemd user unit and enable it at boot, without starting or restarting it.
+# Install the persistent systemd user unit, enable it at boot, and install bundled skills.
 [group('service')]
 install:
     @MONITOR_UNIT={{quote(unit)}} utils/service.sh install
+
+# Install bundled skills into ~/.agents/skills and agent config directories.
+[group('service')]
+install-skills:
+    @utils/install-skills.sh
 
 # Start the background service (updates service.env and restarts when options are passed to an installed unit).
 [group('service')]
@@ -92,7 +97,7 @@ up-for-all *args:
 restart:
     @MONITOR_UNIT={{quote(unit)}} utils/service.sh restart
 
-# After an update, restart the installed service only if it is already running.
+# After an update, update bundled skills and restart the installed service only if it is already running.
 [group('service')]
 sync:
     @MONITOR_UNIT={{quote(unit)}} utils/service.sh sync

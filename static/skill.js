@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 
 const baseUrl = window.location.origin && window.location.origin.startsWith('http')
   ? window.location.origin
-  : 'http://192.168.4.2:8765';
+  : 'http://127.0.0.1:8765';
 
 const INSTALL_TARGETS = {
   claude: {
@@ -125,7 +125,12 @@ async function loadSkillMarkdown() {
 for (const btn of document.querySelectorAll('#install-targets button')) {
   btn.addEventListener('click', () => {
     currentTarget = btn.dataset.target || 'claude';
-    renderInstall();
+    const tcHealthLink = $('tc-health-link');
+if (tcHealthLink && window.location.hostname && window.location.protocol.startsWith('http')) {
+  tcHealthLink.href = `${window.location.protocol}//${window.location.hostname}:8772/`;
+}
+
+renderInstall();
   });
 }
 
@@ -142,6 +147,11 @@ $('copy-skill-md').addEventListener('click', async () => {
 
 $('skill-pr').addEventListener('input', renderCurls);
 $('skill-author').addEventListener('input', renderCurls);
+
+const tcHealthLink = $('tc-health-link');
+if (tcHealthLink && window.location.hostname && window.location.protocol.startsWith('http')) {
+  tcHealthLink.href = `${window.location.protocol}//${window.location.hostname}:8772/`;
+}
 
 renderInstall();
 renderCurls();

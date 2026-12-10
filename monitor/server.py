@@ -6,6 +6,7 @@ import logging
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
+import re
 import socket
 import sqlite3
 import time
@@ -30,6 +31,8 @@ ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / 'static'
 DOCS = ROOT / 'docs'
 SKILL_FILE = ROOT / 'skills' / 'cubrid-gha-monitor' / 'SKILL.md'
+DEFAULT_SKILL_BASE_URL = 'http://127.0.0.1:8765'
+_VALID_HOST_RE = re.compile(r'^(?:\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(?::[0-9]{1,5})?$')
 
 PAGES = {
     '/': 'index.html',
@@ -89,6 +92,36 @@ def _env_hosts():
     return [name.strip() for name in os.environ.get('MONITOR_ALLOWED_HOSTS', '').split(',') if name.strip()]
 
 
+def _normalize_public_url(value):
+    if not value:
+        return None
+    raw = str(value).strip()
+    if not raw or any(ch.isspace() or ord(ch) < 32 for ch in raw):
+        return None
+    parsed = urlsplit(raw)
+    if parsed.scheme.lower() not in ('http', 'https') or not parsed.netloc:
+        return None
+    return raw.rstrip('/')
+
+
+def resolve_public_base_url(headers, bind_host, bind_port, public_url=None):
+    """Resolve the external base URL used when rendering SKILL.md for a client request."""
+    explicit = _normalize_public_url(public_url or os.environ.get('MONITOR_PUBLIC_URL', '').strip())
+    if explicit is not None:
+        return explicit
+    raw_host = (headers.get('Host') or '').strip() if headers is not None else ''
+    if raw_host and _VALID_HOST_RE.fullmatch(raw_host):
+        proto = ((headers.get('X-Forwarded-Proto') or '').split(',', 1)[0].strip().lower()) if headers is not None else ''
+        scheme = proto if proto in ('http', 'https') else 'http'
+        return f'{scheme}://{raw_host}'
+    fallback_host = '127.0.0.1' if bind_host in ('', '0.0.0.0', '::') else bind_host
+    return f'http://{fallback_host}:{bind_port}'
+
+
+def render_skill_markdown(template_text, base_url):
+    return template_text.replace(DEFAULT_SKILL_BASE_URL, base_url.rstrip('/'))
+
+
 def stale_after_seconds(interval):
     return max(180, int(interval) * 2 + 60)
 
@@ -116,8 +149,9 @@ def collect_snapshot(github, demo, capacities, store=None, auto=False):
     return value
 
 
-def create_server(host, port, cache, history_cache, *, stale_after=180, allow_host=()):
+def create_server(host, port, cache, history_cache, *, stale_after=180, allow_host=(), public_url=None):
     extra_hosts = tuple(allow_host)
+    configured_public_url = _normalize_public_url(public_url)
 
     class Handler(BaseHTTPRequestHandler):
         def _allowed_host(self):
@@ -214,10 +248,12 @@ def create_server(host, port, cache, history_cache, *, stale_after=180, allow_ho
                 self.respond(body, 'text/html; charset=utf-8', csp=ARCHITECTURE_POLICY)
             elif path == '/skill/SKILL.md':
                 try:
-                    data = SKILL_FILE.read_bytes()
+                    text = SKILL_FILE.read_text(encoding='utf-8')
                 except OSError:
                     self.send_error(404)
                     return
+                base_url = resolve_public_base_url(self.headers, host, self.server.server_address[1], configured_public_url)
+                data = render_skill_markdown(text, base_url).encode('utf-8')
                 extra = {'Content-Disposition': 'attachment; filename="SKILL.md"'} if query.get('download') == ['1'] else None
                 self.respond(data, 'text/markdown; charset=utf-8', cors=True, extra_headers=extra)
             elif path in PAGES:
@@ -270,6 +306,8 @@ def main():
     parser.add_argument('--allow-host', action='append', default=_env_hosts(), metavar='NAME',
                         help='also accept requests whose Host header is NAME, such as a Tailscale name; '
                              'repeatable (default: MONITOR_ALLOWED_HOSTS, comma-separated)')
+    parser.add_argument('--public-url', default=os.environ.get('MONITOR_PUBLIC_URL', '').strip() or None, metavar='URL',
+                        help='external base URL rendered into /skill/SKILL.md (default: MONITOR_PUBLIC_URL or request Host)')
     args = parser.parse_args()
     if args.interval < 30 or args.interval > 3600:
         parser.error('interval must be between 30 and 3600 seconds')
@@ -306,7 +344,15 @@ def main():
         rate_limit_getter=(lambda: (github.rate_limit_remaining, github.rate_limit_reset)) if not args.demo else None,
     )
 
-    with create_server(args.host, args.port, cache, history_cache, stale_after=stale_after, allow_host=args.allow_host) as server:
+    with create_server(
+        args.host,
+        args.port,
+        cache,
+        history_cache,
+        stale_after=stale_after,
+        allow_host=args.allow_host,
+        public_url=args.public_url,
+    ) as server:
         notify_socket = os.environ.pop('NOTIFY_SOCKET', '')
         bound_host, bound_port = server.server_address
         host = bound_host if notify_socket else args.host

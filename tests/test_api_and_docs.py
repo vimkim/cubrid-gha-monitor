@@ -2,8 +2,11 @@ import base64
 from contextlib import contextmanager
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import threading
 import time
 import unittest
@@ -24,7 +27,9 @@ from monitor.model import iso, snapshot
 from monitor.server import (
     ARCHIFY_THEME_DEFAULT,
     ARCHIFY_THEME_LIGHT,
+    DEFAULT_SKILL_BASE_URL,
     DOCS,
+    ROOT,
     SKILL_FILE,
     create_server,
 )
@@ -47,7 +52,7 @@ def http_fetch(url, method='GET', headers=None):
 
 
 @contextmanager
-def running_demo_server(snap=None, error=None, loading=False):
+def running_demo_server(snap=None, error=None, loading=False, allow_host=(), public_url=None):
     if snap is None:
         snap = snapshot(fixture(NOW), NOW, CAPS)
     cache = SnapshotCache(lambda: snap, interval=300, initial=snap)
@@ -56,7 +61,15 @@ def running_demo_server(snap=None, error=None, loading=False):
     cache.loading = loading
     hist = history_fixture(NOW)
     history_cache = SnapshotCache(lambda: hist, interval=600, initial=hist)
-    server = create_server('127.0.0.1', 0, cache, history_cache, stale_after=600)
+    server = create_server(
+        '127.0.0.1',
+        0,
+        cache,
+        history_cache,
+        stale_after=600,
+        allow_host=allow_host,
+        public_url=public_url,
+    )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -237,6 +250,9 @@ class ServerApiAndDocsTests(unittest.TestCase):
 
     def test_skill_routes_and_header_footer_links(self):
         self.assertTrue(SKILL_FILE.is_file())
+        template_text = SKILL_FILE.read_text(encoding='utf-8')
+        self.assertIn(DEFAULT_SKILL_BASE_URL, template_text)
+        self.assertNotIn('192.168.4.2', template_text)
         with running_demo_server() as (base, _):
             status, headers, md = http_fetch(base + '/skill/SKILL.md')
             self.assertEqual(status, 200)
@@ -244,6 +260,8 @@ class ServerApiAndDocsTests(unittest.TestCase):
             self.assertEqual(headers.get('Access-Control-Allow-Origin'), '*')
             self.assertIsNone(headers.get('Content-Disposition'))
             self.assertIn('name: cubrid-gha-monitor', md)
+            self.assertIn(base, md)
+            self.assertNotIn('192.168.4.2', md)
 
             status, headers, dl = http_fetch(base + '/skill/SKILL.md?download=1')
             self.assertEqual(status, 200)
@@ -253,6 +271,7 @@ class ServerApiAndDocsTests(unittest.TestCase):
             status, _, skill_page = http_fetch(base + '/skill')
             self.assertEqual(status, 200)
             self.assertIn('/skill/SKILL.md?download=1', skill_page)
+            self.assertNotIn('192.168.4.2', skill_page)
 
             for page_path in ('/', '/queue', '/history', '/skill'):
                 status, _, html_doc = http_fetch(base + page_path)
@@ -262,6 +281,66 @@ class ServerApiAndDocsTests(unittest.TestCase):
                 self.assertIsNotNone(footer, f'footer missing on {page_path}')
                 links = re.findall(r'<a href="([^"]+)">([^<]+)</a>', footer.group(1))
                 self.assertEqual(links, [('/architecture', 'Architecture'), ('/api-docs', 'API Docs')])
+
+    def test_skill_renders_forwarded_host_and_public_url(self):
+        with running_demo_server(allow_host=('dev2.baboon-rudd.ts.net',)) as (base, _):
+            status, _, md = http_fetch(
+                base + '/skill/SKILL.md',
+                headers={'Host': 'dev2.baboon-rudd.ts.net:8765', 'X-Forwarded-Proto': 'https'},
+            )
+            self.assertEqual(status, 200)
+            self.assertIn('https://dev2.baboon-rudd.ts.net:8765', md)
+            self.assertNotIn('127.0.0.1:8765', md)
+
+        with running_demo_server(public_url='https://ci.example.internal/') as (base, _):
+            status, _, md = http_fetch(base + '/skill/SKILL.md')
+            self.assertEqual(status, 200)
+            self.assertIn('https://ci.example.internal', md)
+            self.assertIn('https://ci.example.internal/api-docs', md)
+            self.assertNotIn('https://ci.example.internal//', md)
+            self.assertNotIn('127.0.0.1:8765', md)
+
+    def test_install_skills_script_resolves_base_url_and_links_agents(self):
+        script = ROOT / 'utils' / 'install-skills.sh'
+        self.assertTrue(script.is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'home'
+            xdg_config = home / '.config'
+            env_base = {
+                'PATH': os.environ['PATH'],
+                'HOME': str(home),
+                'XDG_CONFIG_HOME': str(xdg_config),
+            }
+
+            subprocess.run(['bash', str(script)], check=True, env=env_base)
+            installed = home / '.agents' / 'skills' / 'cubrid-gha-monitor' / 'SKILL.md'
+            self.assertTrue(installed.is_file())
+            self.assertIn('http://127.0.0.1:8765', installed.read_text(encoding='utf-8'))
+            self.assertEqual(
+                (home / '.claude' / 'skills' / 'cubrid-gha-monitor').resolve(),
+                installed.parent.resolve(),
+            )
+            self.assertEqual(
+                (home / '.codex' / 'skills' / 'cubrid-gha-monitor').resolve(),
+                installed.parent.resolve(),
+            )
+            self.assertEqual(
+                (home / '.gemini' / 'config' / 'skills' / 'cubrid-gha-monitor').resolve(),
+                installed.parent.resolve(),
+            )
+
+            service_env = xdg_config / 'cubrid-gha-monitor' / 'service.env'
+            service_env.parent.mkdir(parents=True, exist_ok=True)
+            service_env.write_text('MONITOR_HOST=192.168.4.2\nMONITOR_PORT=9001\n', encoding='utf-8')
+            subprocess.run(['bash', str(script)], check=True, env=env_base)
+            self.assertIn('http://192.168.4.2:9001', installed.read_text(encoding='utf-8'))
+
+            env_override = dict(env_base, CUBRID_GHA_MONITOR_URL='https://custom.example:8765/')
+            subprocess.run(['bash', str(script)], check=True, env=env_override)
+            text_override = installed.read_text(encoding='utf-8')
+            self.assertIn('https://custom.example:8765}/api/prs', text_override)
+            self.assertIn('https://custom.example:8765/api-docs', text_override)
+            self.assertNotIn('https://custom.example:8765//', text_override)
 
 
 if __name__ == '__main__':

@@ -3,16 +3,12 @@
   "info": {
     "title": "CUBRID GHA Monitor API",
     "version": "1.0.0",
-    "description": "HTTP JSON API for CUBRID `gha-ci.yml` queue rank, runner pool usage, and completion forecasts on dev2.\n\n- Read-only GET endpoints send `Access-Control-Allow-Origin: *` and require no authentication on the team network.\n- Prefer `/api/prs/{pr}`, `/api/queue`, `/api/pools`, and `/api/runs/{run_id}` for scripts and agents. `/api/snapshot` returns the full cached state (~2.6 MB).\n- All timestamps are UTC ISO 8601 strings. Forecast fields use `kind: \"window\"` when valid and `kind: \"unknown\"` when data is stale, incomplete, or lacks history.\n- Web dashboard: [/](/), Agent Skill: [/skill](/skill), Architecture: [/architecture](/architecture)."
+    "description": "HTTP JSON API for CUBRID `gha-ci.yml` queue rank, runner pool usage, and completion forecasts.\n\n- Read-only GET endpoints send `Access-Control-Allow-Origin: *` and require no authentication on the team network.\n- Prefer `/api/prs/{pr}`, `/api/queue`, `/api/pools`, and `/api/runs/{run_id}` for scripts and agents. `/api/snapshot` returns the full cached state (~2.6 MB).\n- All timestamps are UTC ISO 8601 strings. Forecast fields use `kind: \"window\"` when valid and `kind: \"unknown\"` when data is stale, incomplete, or lacks history.\n- Web dashboard: [/](/), Agent Skill: [/skill](/skill), Architecture: [/architecture](/architecture)."
   },
   "servers": [
     {
-      "url": "http://192.168.4.2:8765",
-      "description": "Team-network service on dev2."
-    },
-    {
-      "url": "http://127.0.0.1:8765",
-      "description": "Local loopback address on dev2."
+      "url": "/",
+      "description": "Current server"
     }
   ],
   "tags": [
