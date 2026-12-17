@@ -20,6 +20,7 @@
   --accent-soft: #e3f2f0;
   --accent-border: #9fd0cb;
   --accent-ink: #0c5250;
+  --on-accent: #ffffff;
 
   --ok: #1b6e4a;
   --ok-bg: #e4f4ec;
@@ -48,43 +49,44 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0f1518;
-  --surface: #161f24;
-  --surface-subtle: #1c272d;
-  --surface-hover: #223037;
-  --surface-mine: #162b2c;
+  --bg: #282c34;
+  --surface: #21252b;
+  --surface-subtle: #2c313a;
+  --surface-hover: #323842;
+  --surface-mine: #23373d;
 
-  --ink: #ebf1f2;
-  --ink-secondary: #c1cfd3;
-  --ink-muted: #8ea1a7;
+  --ink: #d7dae0;
+  --ink-secondary: #abb2bf;
+  --ink-muted: #8e95a3;
 
-  --border: #27353c;
-  --border-strong: #374a53;
+  --border: #3e4451;
+  --border-strong: #4b5263;
 
-  --accent: #2bb3ad;
-  --accent-hover: #47c7c1;
-  --accent-soft: #143638;
-  --accent-border: #246365;
-  --accent-ink: #8ce5e0;
+  --accent: #56b6c2;
+  --accent-hover: #6bc3ce;
+  --accent-soft: #23373d;
+  --accent-border: #3b6f78;
+  --accent-ink: #8fd4de;
+  --on-accent: #21252b;
 
-  --ok: #5cd49b;
-  --ok-bg: #132f24;
-  --ok-border: #235842;
+  --ok: #98c379;
+  --ok-bg: #293529;
+  --ok-border: #3d543a;
 
-  --warn: #f0b15b;
-  --warn-bg: #2f2311;
-  --warn-border: #62471d;
+  --warn: #e5c07b;
+  --warn-bg: #383225;
+  --warn-border: #5c4e31;
 
-  --danger: #f27b74;
-  --danger-bg: #35191a;
-  --danger-border: #682e30;
+  --danger: #e06c75;
+  --danger-bg: #3b262a;
+  --danger-border: #66393f;
 
-  --merged: #b99ef8;
-  --merged-bg: #261d3b;
-  --merged-border: #493773;
+  --merged: #c678dd;
+  --merged-bg: #34283c;
+  --merged-border: #543c63;
 
-  --neutral-bg: #222d33;
-  --neutral-ink: #9eb0b5;
+  --neutral-bg: #2c313a;
+  --neutral-ink: #abb2bf;
 }
 
 *,
@@ -128,7 +130,7 @@ select {
   top: 0;
   z-index: 100;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   padding: 8px 14px;
   border-radius: var(--radius-sm);
   font-size: 13px;
@@ -187,7 +189,7 @@ select {
 
 .brand-mark {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   width: 28px;
   height: 28px;
   display: grid;
@@ -271,7 +273,7 @@ select {
 .skill-btn[aria-current="page"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .refresh-btn:hover:not(:disabled),
@@ -436,7 +438,7 @@ p {
 
 .ov-pill-btn[aria-pressed="true"] {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
@@ -994,7 +996,7 @@ p {
 
 .seg button[aria-pressed="true"] {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .active-filters {
@@ -1780,7 +1782,7 @@ footer .footer-links a:hover {
 .btn-primary {
   background: var(--accent);
   border: 1px solid var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
