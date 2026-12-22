@@ -24,7 +24,7 @@ just serve
 
 Dev2의 `192.168.4.2`에서 접속을 받으려면 `just serve-dev2`를 실행하고, `http://192.168.4.2:8765`를 엽니다.
 
-GitHub 없이 예시를 보려면 `just demo`를 실행합니다. 예시 화면에는 DEMO가 표시됩니다. 포트나 풀 용량을 바꾸려면 `python3 -m monitor.server --help`를 확인합니다. 기본 용량은 build 8, general 174, light 20이며 2026-11-17에 확인한 설정값입니다. 실제 가동 중인 러너 수가 아닙니다. `0`은 용량 미확인으로 취급합니다.
+GitHub 없이 예시를 보려면 `just demo`를 실행합니다. 예시 화면에는 DEMO가 표시됩니다. 포트나 풀 용량을 바꾸려면 `python3 -m monitor.server --help`를 확인합니다. 기본 용량은 build 10, general 450, light 16이며 2026-12-22에 확인한 설정값입니다(CUBRIDQA-1789). 실제 가동 중인 러너 수가 아닙니다. `0`은 용량 미확인으로 취급합니다.
 
 ### 백그라운드 실행
 

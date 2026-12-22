@@ -24,7 +24,7 @@ from .api import (
 from .demo import fixture, history_fixture
 from .github import GitHub, SnapshotCache
 from .history import History
-from .model import snapshot
+from .model import DEFAULT_CAPACITIES, snapshot
 from .observations import ObservationStore, cache_path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -294,15 +294,43 @@ def create_server(host, port, cache, history_cache, *, stale_after=180, allow_ho
     return ThreadingHTTPServer((host, port), Handler)
 
 
+def _resolve_capacity(arg_value, env_name, default, parser):
+    """Resolve pool capacity from CLI argument, environment variable, or default."""
+    if arg_value is not None:
+        return arg_value
+    raw = os.environ.get(env_name, '').strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        parser.error(f'{env_name} must be an integer (got {raw!r})')
+
+
 def main():
     parser = argparse.ArgumentParser(description='Local CUBRID Actions dashboard')
     parser.add_argument('--host', default='127.0.0.1', help='address to bind (default: %(default)s)')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--demo', action='store_true')
     parser.add_argument('--interval', type=int, default=300, help='background refresh interval in seconds (default: %(default)s)')
-    parser.add_argument('--build-capacity', type=int, default=8)
-    parser.add_argument('--general-capacity', type=int, default=174)
-    parser.add_argument('--light-capacity', type=int, default=20)
+    parser.add_argument(
+        '--build-capacity',
+        type=int,
+        default=None,
+        help=f"build pool capacity (default: MONITOR_BUILD_CAPACITY or {DEFAULT_CAPACITIES['build']})",
+    )
+    parser.add_argument(
+        '--general-capacity',
+        type=int,
+        default=None,
+        help=f"general pool capacity (default: MONITOR_GENERAL_CAPACITY or {DEFAULT_CAPACITIES['general']})",
+    )
+    parser.add_argument(
+        '--light-capacity',
+        type=int,
+        default=None,
+        help=f"light pool capacity (default: MONITOR_LIGHT_CAPACITY or {DEFAULT_CAPACITIES['light']})",
+    )
     parser.add_argument('--allow-host', action='append', default=_env_hosts(), metavar='NAME',
                         help='also accept requests whose Host header is NAME, such as a Tailscale name; '
                              'repeatable (default: MONITOR_ALLOWED_HOSTS, comma-separated)')
@@ -311,7 +339,11 @@ def main():
     args = parser.parse_args()
     if args.interval < 30 or args.interval > 3600:
         parser.error('interval must be between 30 and 3600 seconds')
-    caps = {'build': args.build_capacity, 'general': args.general_capacity, 'light': args.light_capacity}
+    caps = {
+        'build': _resolve_capacity(args.build_capacity, 'MONITOR_BUILD_CAPACITY', DEFAULT_CAPACITIES['build'], parser),
+        'general': _resolve_capacity(args.general_capacity, 'MONITOR_GENERAL_CAPACITY', DEFAULT_CAPACITIES['general'], parser),
+        'light': _resolve_capacity(args.light_capacity, 'MONITOR_LIGHT_CAPACITY', DEFAULT_CAPACITIES['light'], parser),
+    }
     if any(value < 0 or value > 10000 for value in caps.values()):
         parser.error('capacities must be between 0 and 10000')
     store, previous, initial = None, None, None

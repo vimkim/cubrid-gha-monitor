@@ -1,4 +1,6 @@
+import argparse
 import gzip
+import os
 import time
 import unittest
 from copy import deepcopy
@@ -6,11 +8,11 @@ from unittest.mock import patch
 
 from monitor.demo import fixture
 from monitor.github import GitHub, GitHubAPIError, GitHubRateLimitError, SnapshotCache
-from monitor.model import iso, snapshot, state
-from monitor.server import PAGES, STATIC, allowed_host, collect_snapshot, safe_snapshot, stale_after_seconds
+from monitor.model import DEFAULT_CAPACITIES, iso, snapshot, state
+from monitor.server import PAGES, STATIC, _resolve_capacity, allowed_host, collect_snapshot, safe_snapshot, stale_after_seconds
 
 NOW = 1800000000
-CAPS = {'build': 8, 'general': 174, 'light': 20}
+CAPS = DEFAULT_CAPACITIES
 
 
 class ModelTests(unittest.TestCase):
@@ -152,6 +154,90 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(entry_105['running'], 1)
         self.assertEqual(entry_105['waiting'], 2)
         self.assertEqual([c['key'] for c in entry_105['categories']], ['plan', 'collect', 'rerun'])
+
+    def test_default_capacities_and_cli_parity(self):
+        from monitor.cli import DEFAULT_CAPS
+
+        self.assertEqual(DEFAULT_CAPACITIES, {'build': 10, 'general': 450, 'light': 16})
+        self.assertEqual(DEFAULT_CAPS, DEFAULT_CAPACITIES)
+
+    def test_stalled_threshold_avoids_false_positive_near_saturation(self):
+        def make_run(run_id, running_count, waiting_count):
+            jobs = []
+            for i in range(running_count):
+                jobs.append({
+                    'id': run_id * 1000 + i,
+                    'name': f'shell / shard shell {i:02d}',
+                    'labels': ['cubrid-arc'],
+                    'status': 'in_progress',
+                    'created_at': iso(NOW - 700),
+                    'started_at': iso(NOW - 600),
+                })
+            for i in range(waiting_count):
+                jobs.append({
+                    'id': run_id * 1000 + running_count + i,
+                    'name': f'shell / shard shell {running_count + i:02d}',
+                    'labels': ['cubrid-arc'],
+                    'status': 'queued',
+                    'created_at': iso(NOW - 500),
+                })
+            return {
+                'id': run_id,
+                'run_attempt': 1,
+                'status': 'in_progress',
+                'display_title': f'PR #{run_id}',
+                'pr': run_id,
+                'author': 'tester',
+                'created_at': iso(NOW - 700),
+                'jobs': jobs,
+            }
+
+        history_runs = []
+        for n, dur in enumerate((1200, 1500, 1800), 1):
+            history_runs.append({
+                'id': 800 + n,
+                'run_attempt': 1,
+                'status': 'completed',
+                'conclusion': 'success',
+                'display_title': f'PR #{800 + n}',
+                'created_at': iso(NOW - 86400 * n),
+                'jobs': [{
+                    'id': 8000 + n,
+                    'name': 'shell / shard shell 00',
+                    'labels': ['cubrid-arc'],
+                    'status': 'completed',
+                    'conclusion': 'success',
+                    'created_at': iso(NOW - 86400 * n),
+                    'started_at': iso(NOW - 86400 * n),
+                    'completed_at': iso(NOW - 86400 * n + dur),
+                }],
+            })
+
+        near_full = snapshot({'runs': [*history_runs, make_run(901, 449, 1)], 'coverage': True}, NOW, DEFAULT_CAPACITIES)
+        near_full_general = next(p for p in near_full['pools'] if p['name'] == 'general')
+        self.assertEqual(near_full_general['condition']['kind'], 'model')
+
+        under_threshold = snapshot({'runs': [*history_runs, make_run(902, 300, 1)], 'coverage': True}, NOW, DEFAULT_CAPACITIES)
+        under_general = next(p for p in under_threshold['pools'] if p['name'] == 'general')
+        self.assertEqual(under_general['condition']['reason'], 'stalled')
+
+
+class CapacityResolutionTests(unittest.TestCase):
+    def test_resolve_capacity_precedence_and_validation(self):
+        parser = argparse.ArgumentParser()
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(_resolve_capacity(None, 'MONITOR_GENERAL_CAPACITY', 450, parser), 450)
+            self.assertEqual(_resolve_capacity(123, 'MONITOR_GENERAL_CAPACITY', 450, parser), 123)
+        with patch.dict(os.environ, {'MONITOR_GENERAL_CAPACITY': '  '}, clear=True):
+            self.assertEqual(_resolve_capacity(None, 'MONITOR_GENERAL_CAPACITY', 450, parser), 450)
+        with patch.dict(os.environ, {'MONITOR_GENERAL_CAPACITY': '350'}, clear=True):
+            self.assertEqual(_resolve_capacity(None, 'MONITOR_GENERAL_CAPACITY', 450, parser), 350)
+            self.assertEqual(_resolve_capacity(500, 'MONITOR_GENERAL_CAPACITY', 450, parser), 500)
+        with patch.dict(os.environ, {'MONITOR_GENERAL_CAPACITY': 'abc'}, clear=True):
+            with patch.object(parser, 'error', side_effect=SystemExit(2)) as err_mock:
+                with self.assertRaises(SystemExit):
+                    _resolve_capacity(None, 'MONITOR_GENERAL_CAPACITY', 450, parser)
+                err_mock.assert_called_once()
 
 
 class AcquisitionTests(unittest.TestCase):

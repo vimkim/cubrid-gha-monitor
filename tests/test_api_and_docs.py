@@ -23,7 +23,7 @@ from monitor.api import (
 )
 from monitor.demo import fixture, history_fixture
 from monitor.github import SnapshotCache
-from monitor.model import iso, snapshot
+from monitor.model import DEFAULT_CAPACITIES, iso, snapshot
 from monitor.server import (
     ARCHIFY_THEME_DEFAULT,
     ARCHIFY_THEME_LIGHT,
@@ -35,7 +35,7 @@ from monitor.server import (
 )
 
 NOW = 1800000000
-CAPS = {'build': 8, 'general': 174, 'light': 20}
+CAPS = DEFAULT_CAPACITIES
 
 
 def load_spec():

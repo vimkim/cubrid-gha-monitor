@@ -5,6 +5,7 @@ import re
 
 POOLS = {'cubrid-arc-build': 'build', 'cubrid-arc': 'general', 'cubrid-arc-light': 'light'}
 POOL_LABELS = {'build': 'cubrid-arc-build', 'general': 'cubrid-arc', 'light': 'cubrid-arc-light'}
+DEFAULT_CAPACITIES = {'build': 10, 'general': 450, 'light': 16}
 POOL_CATEGORIES = {
     'build': (('release', 'build (release)'), ('debug', 'build (debug)')),
     'general': (('shell', 'shell'), ('sql', 'sql'), ('sql_by_cci', 'sql_by_cci')),
@@ -247,7 +248,8 @@ def snapshot(raw, now, capacities, coverage=True):
             reason = ('unknown_jobs', '알 수 없는 작업 상태 또는 풀')
         elif not cap or len(running) > cap:
             reason = ('capacity', '풀 용량 설정을 확인하세요')
-        elif waiting and len(running) < cap and now - (stamp(waiting[0][1]['created_at']) or now) > 300:
+        # Require >=10% idle slots before flagging stalled to avoid false positives from pod/PVC turnover at 450-runner saturation.
+        elif waiting and len(running) * 10 < cap * 9 and now - (stamp(waiting[0][1]['created_at']) or now) > 300:
             reason = ('stalled', '설정상 빈 자리에도 장시간 대기 중입니다')
         lower_slots, upper_slots = [], []
         if not reason:

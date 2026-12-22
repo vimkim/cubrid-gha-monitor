@@ -16,11 +16,11 @@ from zoneinfo import ZoneInfo
 from .demo import fixture, history_fixture
 from .github import GitHub
 from .history import FAILED, History
-from .model import stamp
+from .model import DEFAULT_CAPACITIES, stamp
 from .observations import ObservationStore, cache_path
 from .server import collect_snapshot, render_snapshot
 
-DEFAULT_CAPS = {'build': 8, 'general': 174, 'light': 20}
+DEFAULT_CAPS = dict(DEFAULT_CAPACITIES)
 UNIT = 'cubrid-gha-monitor.service'
 KST = ZoneInfo('Asia/Seoul')
 RESULT_LABELS = {

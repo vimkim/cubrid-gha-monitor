@@ -8,11 +8,12 @@ from unittest.mock import patch
 
 from monitor.demo import fixture
 from monitor.github import AUTHOR_TTL, GitHub
+from monitor.model import DEFAULT_CAPACITIES
 from monitor.observations import ObservationStore
 from monitor.server import collect_snapshot, render_snapshot, safe_snapshot
 
 NOW = 1800000000
-CAPS = {'build': 8, 'general': 174, 'light': 20}
+CAPS = DEFAULT_CAPACITIES
 
 
 class ActionsAPI:

@@ -2,7 +2,7 @@ import unittest
 
 from monitor.demo import fixture
 from monitor.fifo import cbrd, quantile
-from monitor.model import iso, snapshot, stamp
+from monitor.model import DEFAULT_CAPACITIES, iso, snapshot, stamp
 from monitor.server import safe_snapshot
 
 NOW = 1800000000
@@ -105,7 +105,7 @@ class FifoTests(unittest.TestCase):
         self.assertEqual(quantile([10, 20], 0.1), 11)
 
     def test_demo_fixture_has_viewer_forecasts(self):
-        result = snapshot(fixture(NOW), NOW, {'build': 8, 'general': 174, 'light': 20})['fifo']
+        result = snapshot(fixture(NOW), NOW, DEFAULT_CAPACITIES)['fifo']
         self.assertTrue(any(r['mine'] for r in result['runs']))
         ranks = [r['rank'] for r in result['runs']]
         self.assertEqual(ranks, list(range(1, len(ranks) + 1)))

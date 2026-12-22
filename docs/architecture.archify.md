@@ -6,7 +6,7 @@
 - 경량 REST API(`/api/queue`, `/api/pools`, `/api/prs/{pr}`, `/api/runs/{run_id}`)와 `/skill/SKILL.md`는 캐시된 스냅샷을 재사용하므로 팀원이 호출해도 추가 GitHub API 요청을 만들지 않는다.[](source:api)
 - 브라우저와 에이전트에는 GitHub 토큰이 전달되지 않는다. 읽기 전용 GET API에는 `Access-Control-Allow-Origin: *` 헤더를 붙인다.[](source:server)
 
-@answer scope="dev2 · 192.168.4.2:8765 · 2026-12-10 기준"
+@answer scope="dev2 · 192.168.4.2:8765 · 2026-12-22 기준"
 @meta locale=ko
 @source server title="monitor/server.py" path=monitor/server.py
 @source api title="monitor/api.py" path=monitor/api.py
@@ -90,7 +90,7 @@
 | --- | --- |
 | systemd 유닛 | `cubrid-gha-monitor.service` (`Type=notify`, `KillSignal=SIGINT`, 실패 5초 뒤 재시작)[](source:unit) |
 | 바인딩과 Host 검사 | `service.env`에서 `MONITOR_HOST=192.168.4.2`, `MONITOR_ALLOWED_HOSTS=dev2.baboon-rudd.ts.net` 설정 |
-| 기본 풀 용량 assumption | `build=8`, `general=174`, `light=20` (실제 가동 중인 러너 수가 아니라 설정 상한) |
+| 기본 풀 용량 assumption | `build=10`, `general=450`, `light=16` (2026-12-22 기준 설정 상한, 실제 가동 중인 러너 수가 아님) |
 | 자동 업데이트 | `daily-update-cubrid-dev2`가 매일 pull 후 `just sync` 실행 |
 
 @callout level=warning title="FIFO 시뮬레이션의 한계"

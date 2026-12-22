@@ -20,12 +20,12 @@ from monitor.cli import (
     render_history,
 )
 from monitor.demo import fixture, history_fixture
-from monitor.model import iso
+from monitor.model import DEFAULT_CAPACITIES, iso
 from monitor.observations import ObservationStore
 from monitor.server import render_snapshot
 
 NOW = 1800000000
-CAPS = {'build': 8, 'general': 174, 'light': 20}
+CAPS = DEFAULT_CAPACITIES
 
 
 class DiscoverServerUrlTests(unittest.TestCase):
