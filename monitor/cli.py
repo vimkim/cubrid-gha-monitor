@@ -178,22 +178,26 @@ def fetch_snapshot(connect_url, display_url, *, refresh=False, demo=False, no_da
             pass
 
     store, previous, saved = None, None, None
+    caps = DEFAULT_CAPS
     try:
         store = ObservationStore(cache_path())
         saved = store.load()
         if saved is not None:
             previous = saved[1]
+        cached_caps = store.load_capacities()
+        if isinstance(cached_caps, dict) and isinstance(cached_caps.get('capacities'), dict) and cached_caps['capacities']:
+            caps = {k: int(cached_caps['capacities'].get(k, DEFAULT_CAPS[k])) for k in DEFAULT_CAPS}
     except Exception:
         store = None
 
     if not refresh and saved is not None:
         observed_at, raw = saved
-        return render_snapshot(raw, observed_at, DEFAULT_CAPS), {
+        return render_snapshot(raw, observed_at, caps), {
             'source': 'cache', 'error': None, 'loading': False, 'refresh': None, 'url': None,
         }
 
     print('GitHub에서 활성 CI 실행을 직접 수집 중...', file=err)
-    snap = collect_snapshot(GitHub(previous=previous), False, DEFAULT_CAPS, store=store)
+    snap = collect_snapshot(GitHub(previous=previous), False, caps, store=store)
     return snap, {'source': 'direct', 'error': None, 'loading': False, 'refresh': None, 'url': None}
 
 

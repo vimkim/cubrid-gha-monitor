@@ -380,6 +380,23 @@
           "rate_limit_reset_at": { "type": ["string", "null"], "format": "date-time" }
         }
       },
+      "CapacityInfo": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "enum": ["auto", "manual", "mixed", "default"] },
+          "pools": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "enum": ["auto", "manual", "default"] }
+          },
+          "auto_enabled": { "type": "boolean" },
+          "repo": { "type": ["string", "null"] },
+          "path": { "type": ["string", "null"] },
+          "sha": { "type": ["string", "null"] },
+          "checked_at": { "type": ["string", "null"], "format": "date-time" },
+          "updated_at": { "type": ["string", "null"], "format": "date-time" },
+          "error": { "type": ["string", "null"] }
+        }
+      },
       "WindowOrUnknown": {
         "type": "object",
         "required": ["kind"],
@@ -465,6 +482,12 @@
             "type": "object",
             "additionalProperties": { "type": "integer" }
           },
+          "capacity_info": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/CapacityInfo" },
+              { "type": "null" }
+            ]
+          },
           "quantiles": {
             "type": "object",
             "additionalProperties": { "type": "number" }
@@ -522,6 +545,12 @@
               "waiting_jobs": { "type": "integer" },
               "total_capacity": { "type": "integer" }
             }
+          },
+          "capacity_info": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/CapacityInfo" },
+              { "type": "null" }
+            ]
           },
           "pools": {
             "type": "array",

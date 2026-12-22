@@ -24,7 +24,7 @@ just serve
 
 Dev2의 `192.168.4.2`에서 접속을 받으려면 `just serve-dev2`를 실행하고, `http://192.168.4.2:8765`를 엽니다.
 
-GitHub 없이 예시를 보려면 `just demo`를 실행합니다. 예시 화면에는 DEMO가 표시됩니다. 포트나 풀 용량을 바꾸려면 `python3 -m monitor.server --help`를 확인합니다. 기본 용량은 build 10, general 450, light 16이며 2026-12-22에 확인한 설정값입니다(CUBRIDQA-1789). 실제 가동 중인 러너 수가 아닙니다. `0`은 용량 미확인으로 취급합니다.
+GitHub 없이 예시를 보려면 `just demo`를 실행합니다. 예시 화면에는 DEMO가 표시됩니다. 포트나 풀 용량을 바꾸려면 `python3 -m monitor.server --help`를 확인합니다. 기본 용량은 build 10, general 450, light 16이며 2026-12-22에 확인한 설정값입니다(CUBRIDQA-1789). 라이브 서버는 수동 용량 지정(`--*-capacity` 또는 `MONITOR_*_CAPACITY`)이 없는 풀에 한해 하루 1회(`ETag` 조건부 GET) `CUBRID/qatools-internal`의 `test-infra/inventory/production/group_vars/arc/runner.yml`을 읽어 자동 동기화하고, `running > capacity`가 관측되면 1시간 쿨다운으로 조기 재확인합니다(비활성화: `--no-auto-capacity` 또는 `MONITOR_AUTO_CAPACITY=0`). 실제 가동 중인 러너 수가 아닙니다. `0`은 용량 미확인으로 취급합니다.
 
 ### 백그라운드 실행
 

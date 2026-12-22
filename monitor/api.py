@@ -210,6 +210,7 @@ def build_queue_response(snap, error, loading, refresh_meta, query_params, now, 
         'assumption': fifo.get('assumption'),
         'condition': fifo.get('condition'),
         'capacities': fifo.get('capacities'),
+        'capacity_info': safe.get('capacity_info'),
         'quantiles': fifo.get('quantiles'),
         'template_jobs': fifo.get('template_jobs'),
         'fallback_groups': fifo.get('fallback_groups') or [],
@@ -238,6 +239,7 @@ def build_pools_response(snap, error, loading, refresh_meta, now, stale_after=18
             'waiting_jobs': sum(p.get('waiting', 0) for p in pools),
             'total_capacity': sum(p.get('capacity', 0) for p in pools),
         },
+        'capacity_info': safe.get('capacity_info'),
         'pools': pools,
     })
     return 200, payload

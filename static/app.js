@@ -103,6 +103,20 @@ function poolHealth(p) {
   return ['여유', 'is-ok'];
 }
 
+function capacitySourceLabel(info) {
+  const labels = {auto: '자동 동기화', manual: '수동 설정', mixed: '수동·자동 혼합', default: '기본값'};
+  return labels[info?.source] || '기본값';
+}
+
+function capacitySourceTitle(info) {
+  if (!info) return '';
+  const parts = [];
+  if (info.repo) parts.push(`${info.repo}${info.sha ? `@${info.sha}` : ''}`);
+  if (info.checked_at) parts.push(`확인 ${time(info.checked_at)}`);
+  if (info.error) parts.push(`오류: ${info.error}`);
+  return parts.join(' · ');
+}
+
 function togglePoolFilter(pool, category, label) {
   if (selectedPoolFilter && selectedPoolFilter.pool === pool && selectedPoolFilter.category === category) selectedPoolFilter = null;
   else selectedPoolFilter = {pool, category, label};
@@ -149,7 +163,13 @@ function renderOverview() {
   add(c2, 'div', '러너 가동 중', 'ov-label');
   const pct = totalCap > 0 ? Math.round((totalRunning / totalCap) * 100) : 0;
   add(c2, 'div', `${totalRunning} / ${totalCap}`, 'ov-value');
-  add(c2, 'div', `전체 설정 용량 대비 ${pct}% 사용`, 'ov-sub');
+  const capInfo = snapshot.capacity_info;
+  const capSub = capInfo
+    ? `전체 용량 대비 ${pct}% · ${capacitySourceLabel(capInfo)}`
+    : `전체 설정 용량 대비 ${pct}% 사용`;
+  const c2Sub = add(c2, 'div', capSub, 'ov-sub');
+  const capTitle = capacitySourceTitle(capInfo);
+  if (capTitle) c2Sub.title = capTitle;
 
   const c3 = add(target, 'div', null, 'ov-cell');
   add(c3, 'div', '대기열 작업', 'ov-label');

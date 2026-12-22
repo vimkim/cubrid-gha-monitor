@@ -11,6 +11,7 @@
 @source server title="monitor/server.py" path=monitor/server.py
 @source api title="monitor/api.py" path=monitor/api.py
 @source github title="monitor/github.py" path=monitor/github.py
+@source capacities title="monitor/capacities.py" path=monitor/capacities.py
 @source model title="monitor/model.py" path=monitor/model.py
 @source fifo title="monitor/fifo.py" path=monitor/fifo.py
 @source history title="monitor/history.py" path=monitor/history.py
@@ -90,7 +91,7 @@
 | --- | --- |
 | systemd 유닛 | `cubrid-gha-monitor.service` (`Type=notify`, `KillSignal=SIGINT`, 실패 5초 뒤 재시작)[](source:unit) |
 | 바인딩과 Host 검사 | `service.env`에서 `MONITOR_HOST=192.168.4.2`, `MONITOR_ALLOWED_HOSTS=dev2.baboon-rudd.ts.net` 설정 |
-| 기본 풀 용량 assumption | `build=10`, `general=450`, `light=16` (2026-12-22 기준 설정 상한, 실제 가동 중인 러너 수가 아님) |
+| 기본 풀 용량 assumption | `build=10`, `general=450`, `light=16` (2026-12-22 기준 설정 상한). 수동 지정이 없으면 하루 1회 ETag 조건부 GET으로 `CUBRID/qatools-internal` `runner.yml`을 자동 동기화하고, `running > capacity` 관측 시 1시간 쿨다운으로 재확인하며 결과를 `observations.sqlite3`에 저장한다(`--no-auto-capacity` / `MONITOR_AUTO_CAPACITY=0`으로 비활성화 가능).[](source:capacities) |
 | 자동 업데이트 | `daily-update-cubrid-dev2`가 매일 pull 후 `just sync` 실행 |
 
 @callout level=warning title="FIFO 시뮬레이션의 한계"

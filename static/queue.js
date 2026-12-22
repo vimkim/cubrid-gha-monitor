@@ -71,6 +71,20 @@ function age(value) {
   return n < 60 ? `${n}초 전` : n < 3600 ? `${Math.floor(n / 60)}분 전` : `${Math.floor(n / 3600)}시간 전`;
 }
 
+function capacitySourceLabel(info) {
+  const labels = {auto: '자동 동기화', manual: '수동 설정', mixed: '수동·자동 혼합', default: '기본값'};
+  return labels[info?.source] || '기본값';
+}
+
+function capacitySourceTitle(info) {
+  if (!info) return '';
+  const parts = [];
+  if (info.repo) parts.push(`${info.repo}${info.sha ? `@${info.sha}` : ''}`);
+  if (info.checked_at) parts.push(`확인 ${clock(info.checked_at)}`);
+  if (info.error) parts.push(`오류: ${info.error}`);
+  return parts.join(' · ');
+}
+
 function timeCell(td, e, observedLabel) {
   if (e?.kind === 'observed') {
     add(td, 'div', e.at ? clock(e.at) : '시작됨', 'q-main');
@@ -305,7 +319,11 @@ function render() {
   if (estimateUnavailable || fifo.condition.kind === 'unknown') add(summary, 'span', `예상 불가 · ${estimateUnavailable || fifo.condition.text}`);
   else if (ends.length) add(summary, 'span', `내 CI ${mine.length}건 · 마지막 예상 종료 ${clock(ends[ends.length - 1])}`);
   else add(summary, 'span', `내 CI ${mine.length}건`);
-  add(summary, 'small', `설정 용량 build ${fifo.capacities.build} · general ${fifo.capacities.general} · light ${fifo.capacities.light}`);
+  const capInfo = snapshot.capacity_info;
+  const capLine = `설정 용량 build ${fifo.capacities.build} · general ${fifo.capacities.general} · light ${fifo.capacities.light}${capInfo ? ` · ${capacitySourceLabel(capInfo)}` : ''}`;
+  const capSmall = add(summary, 'small', capLine);
+  const capTitle = capacitySourceTitle(capInfo);
+  if (capTitle) capSmall.title = capTitle;
 
   const notes = $('queue-notes');
   notes.replaceChildren();

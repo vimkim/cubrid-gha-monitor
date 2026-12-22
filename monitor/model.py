@@ -180,7 +180,7 @@ def _pool_breakdown(pool_name, all_jobs):
     return breakdown, entries
 
 
-def snapshot(raw, now, capacities, coverage=True):
+def snapshot(raw, now, capacities, coverage=True, capacity_info=None):
     history = defaultdict(list)
     for run in raw['runs']:
         if run.get('status') != 'completed' or not run.get('jobs_complete', True):
@@ -343,5 +343,8 @@ def snapshot(raw, now, capacities, coverage=True):
             run['completion'] = unknown('overrun', '동일 구성 이력의 완료 시간을 초과했습니다')
     from .fifo import forecast
     fifo = forecast(runs, now, capacities, raw.get('viewer'), coverage)
-    return {'observed_at': iso(now), 'source': raw.get('source', 'live'), 'viewer': raw.get('viewer'), 'coverage': coverage,
-            'warnings': raw.get('warnings', []), 'pools': pools, 'runs': runs, 'fifo': fifo}
+    out = {'observed_at': iso(now), 'source': raw.get('source', 'live'), 'viewer': raw.get('viewer'), 'coverage': coverage,
+           'warnings': raw.get('warnings', []), 'pools': pools, 'runs': runs, 'fifo': fifo}
+    if capacity_info is not None:
+        out['capacity_info'] = capacity_info
+    return out

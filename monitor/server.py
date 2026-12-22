@@ -21,6 +21,7 @@ from .api import (
     parse_bool_param,
     safe_snapshot,
 )
+from .capacities import CapacitySync, observed_pool_running
 from .demo import fixture, history_fixture
 from .github import GitHub, SnapshotCache
 from .history import History
@@ -126,13 +127,13 @@ def stale_after_seconds(interval):
     return max(180, int(interval) * 2 + 60)
 
 
-def render_snapshot(raw, observed_at, capacities):
-    result = snapshot(raw, observed_at, capacities, raw['coverage'])
+def render_snapshot(raw, observed_at, capacities, capacity_info=None):
+    result = snapshot(raw, observed_at, capacities, raw['coverage'], capacity_info=capacity_info)
     result['history_scope'] = raw.get('history_scope', '데모 이력')
     return result
 
 
-def collect_snapshot(github, demo, capacities, store=None, auto=False):
+def collect_snapshot(github, demo, capacities, store=None, auto=False, capacity_sync=None):
     if demo:
         raw = fixture(time.time())
     elif auto and hasattr(github, 'collect_auto'):
@@ -140,7 +141,11 @@ def collect_snapshot(github, demo, capacities, store=None, auto=False):
     else:
         raw = github.collect()
     observed_at = time.time()
-    value = render_snapshot(raw, observed_at, capacities)
+    if capacity_sync is not None:
+        caps, capacity_info = capacity_sync.resolve(observed_at, observed_running=observed_pool_running(raw))
+    else:
+        caps, capacity_info = capacities, None
+    value = render_snapshot(raw, observed_at, caps, capacity_info=capacity_info)
     if store is not None and raw['coverage'] and raw['history_available']:
         try:
             store.save(observed_at, raw)
@@ -294,17 +299,34 @@ def create_server(host, port, cache, history_cache, *, stale_after=180, allow_ho
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def _resolve_capacity(arg_value, env_name, default, parser):
-    """Resolve pool capacity from CLI argument, environment variable, or default."""
+def _env_bool(name, default=True):
+    raw = os.environ.get(name, '').strip().lower()
+    if not raw:
+        return default
+    if raw in ('1', 'true', 'yes', 'on'):
+        return True
+    if raw in ('0', 'false', 'no', 'off'):
+        return False
+    return default
+
+
+def _resolve_capacity_override(arg_value, env_name, parser):
+    """Resolve an explicit pool capacity override from CLI argument or environment variable."""
     if arg_value is not None:
         return arg_value
     raw = os.environ.get(env_name, '').strip()
     if not raw:
-        return default
+        return None
     try:
         return int(raw)
     except ValueError:
         parser.error(f'{env_name} must be an integer (got {raw!r})')
+
+
+def _resolve_capacity(arg_value, env_name, default, parser):
+    """Resolve pool capacity from CLI argument, environment variable, or default."""
+    override = _resolve_capacity_override(arg_value, env_name, parser)
+    return default if override is None else override
 
 
 def main():
@@ -331,6 +353,11 @@ def main():
         default=None,
         help=f"light pool capacity (default: MONITOR_LIGHT_CAPACITY or {DEFAULT_CAPACITIES['light']})",
     )
+    parser.add_argument(
+        '--no-auto-capacity',
+        action='store_true',
+        help='disable daily GitHub sync of runner capacities from CUBRID/qatools-internal (also MONITOR_AUTO_CAPACITY=0)',
+    )
     parser.add_argument('--allow-host', action='append', default=_env_hosts(), metavar='NAME',
                         help='also accept requests whose Host header is NAME, such as a Tailscale name; '
                              'repeatable (default: MONITOR_ALLOWED_HOSTS, comma-separated)')
@@ -339,28 +366,38 @@ def main():
     args = parser.parse_args()
     if args.interval < 30 or args.interval > 3600:
         parser.error('interval must be between 30 and 3600 seconds')
-    caps = {
-        'build': _resolve_capacity(args.build_capacity, 'MONITOR_BUILD_CAPACITY', DEFAULT_CAPACITIES['build'], parser),
-        'general': _resolve_capacity(args.general_capacity, 'MONITOR_GENERAL_CAPACITY', DEFAULT_CAPACITIES['general'], parser),
-        'light': _resolve_capacity(args.light_capacity, 'MONITOR_LIGHT_CAPACITY', DEFAULT_CAPACITIES['light'], parser),
+    raw_overrides = {
+        'build': _resolve_capacity_override(args.build_capacity, 'MONITOR_BUILD_CAPACITY', parser),
+        'general': _resolve_capacity_override(args.general_capacity, 'MONITOR_GENERAL_CAPACITY', parser),
+        'light': _resolve_capacity_override(args.light_capacity, 'MONITOR_LIGHT_CAPACITY', parser),
     }
+    overrides = {k: v for k, v in raw_overrides.items() if v is not None}
+    caps = {k: overrides.get(k, DEFAULT_CAPACITIES[k]) for k in DEFAULT_CAPACITIES}
     if any(value < 0 or value > 10000 for value in caps.values()):
         parser.error('capacities must be between 0 and 10000')
-    store, previous, initial = None, None, None
+    store, saved, previous, initial = None, None, None, None
     if not args.demo:
         try:
             store = ObservationStore(cache_path())
             saved = store.load()
             if saved is not None:
-                observed_at, raw = saved
-                initial = render_snapshot(raw, observed_at, caps)
-                previous = raw
+                previous = saved[1]
         except (OSError, sqlite3.Error, ValueError, TypeError, KeyError) as exc:
             logging.warning('Could not restore GitHub observation: %s', exc)
     github = GitHub(previous=previous)
+    auto_capacity = not args.demo and not args.no_auto_capacity and _env_bool('MONITOR_AUTO_CAPACITY', True)
+    capacity_sync = CapacitySync(github, overrides=overrides, enabled=auto_capacity, store=store)
+    if saved is not None:
+        try:
+            observed_at, raw = saved
+            init_caps, init_info = capacity_sync.current(observed_pool_running(raw))
+            initial = render_snapshot(raw, observed_at, init_caps, capacity_info=init_info)
+        except (ValueError, TypeError, KeyError) as exc:
+            logging.warning('Could not render cached GitHub observation: %s', exc)
+            initial = None
     stale_after = stale_after_seconds(args.interval)
     cache = SnapshotCache(
-        lambda: collect_snapshot(github, args.demo, caps, store, auto=True),
+        lambda: collect_snapshot(github, args.demo, caps, store, auto=True, capacity_sync=capacity_sync),
         interval=args.interval,
         initial=initial,
         active_interval=None,

@@ -154,6 +154,27 @@ class ApiBuilderTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(pools['summary']['active_runs'], 5)
         self.assertEqual(len(pools['pools']), 3)
+        self.assertIsNone(pools['capacity_info'])
+
+        cap_info = {
+            'source': 'auto',
+            'pools': {'build': 'auto', 'general': 'auto', 'light': 'auto'},
+            'auto_enabled': True,
+            'repo': 'CUBRID/qatools-internal',
+            'path': 'test-infra/inventory/production/group_vars/arc/runner.yml',
+            'sha': 'abcdef123456',
+            'checked_at': iso(NOW),
+            'updated_at': iso(NOW),
+            'error': None,
+        }
+        snap_with_cap = snapshot(fixture(NOW), NOW, CAPS, capacity_info=cap_info)
+        status, pools_with_cap = build_pools_response(snap_with_cap, None, False, self.meta, NOW, stale_after=600)
+        self.assertEqual(status, 200)
+        self.assertEqual(pools_with_cap['capacity_info'], cap_info)
+
+        status, queue_with_cap = build_queue_response(snap_with_cap, None, False, self.meta, {}, NOW, stale_after=600)
+        self.assertEqual(status, 200)
+        self.assertEqual(queue_with_cap['capacity_info'], cap_info)
 
         status, pr_body = build_pr_response(self.snap, None, False, self.meta, 8601, False, NOW, stale_after=600)
         self.assertEqual(status, 200)
