@@ -4,79 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>CI 완료 예상</title>
+  <title>CI 완료 예상 · CUBRID CI 현황</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
+  <script src="/common.js" defer></script>
   <script src="/queue.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
   <header class="topbar">
     <div class="wrap top-inner">
-      <div class="top-left">
-        <a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a>
-        <nav class="nav" aria-label="주요 메뉴">
-          <a href="/">실행 현황</a>
-          <a href="/queue" aria-current="page">완료 예상</a>
-          <a href="/history">최근 완료</a>
-        </nav>
-      </div>
+      <a class="brand" href="/">CUBRID CI 현황</a>
+      <nav class="nav" aria-label="주요 메뉴">
+        <a href="/">진행 현황</a>
+        <a href="/queue" aria-current="page">완료 예상</a>
+        <a href="/history">최근 완료</a>
+      </nav>
       <div class="top-status">
-        <div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div>
-        <a class="skill-btn" href="/skill">Agent Skill</a>
-        <button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button>
-        <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환">
-          <svg class="theme-icon theme-icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7z"/>
-          </svg>
-          <svg class="theme-icon theme-icon-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <circle cx="8" cy="8" r="3"/>
-            <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
-          </svg>
-          <span class="theme-label">다크</span>
-        </button>
+        <span id="freshness" class="freshness" role="status">데이터를 불러오는 중</span>
+        <button id="refresh-now" class="btn" type="button">지금 갱신</button>
+        <a class="top-link" href="/skill">Agent Skill</a>
+        <button id="theme-toggle" class="btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환"><span class="theme-label">어두운 화면</span></button>
       </div>
     </div>
   </header>
   <main id="main-content" class="wrap">
     <section class="intro">
-      <div>
-        <h1>CI 완료 예상</h1>
-        <p>모든 활성 실행이 트리거 순서(FIFO)로 러너를 배정받는다고 가정해 남은 작업의 완료 시각을 시뮬레이션합니다.</p>
-      </div>
-      <div id="summary" class="intro-note"></div>
+      <h1>CI 완료 예상</h1>
+      <p>진행 중인 CI가 언제 끝날지 계산합니다. 표에 쓰인 말의 뜻은 <a href="/#terms">용어 설명</a>에 있습니다.</p>
     </section>
     <div id="alerts" aria-live="polite"></div>
-    <section id="queue-overview" class="overview-strip" aria-label="대기열 요약"></section>
-    <section id="queue-track" class="track-card" aria-label="전체 FIFO 대기열 위치"></section>
+    <section id="queue-overview" aria-label="완료 예상 요약"></section>
     <section aria-labelledby="queue-heading">
-      <div class="section-title">
-        <div>
-          <h2 id="queue-heading">완료 예상 목록</h2>
-          <span id="count" class="count"></span>
-        </div>
-        <p>순번은 전체 활성 실행 중 FIFO 위치 · 머리글을 눌러 정렬</p>
-      </div>
+      <h2 id="queue-heading">CI별 완료 예상 <span id="count" class="count"></span></h2>
       <div class="filters">
-        <div id="queue-stage-filter" class="seg" role="group" aria-label="진행 상태 필터">
+        <div id="queue-stage-filter" class="seg" role="group" aria-label="CI 상태">
           <button type="button" data-state="all" aria-pressed="true">전체</button>
           <button type="button" data-state="running" aria-pressed="false">실행 중</button>
-          <button type="button" data-state="waiting" aria-pressed="false">대기 중</button>
+          <button type="button" data-state="between" aria-pressed="false">다음 작업 대기</button>
+          <button type="button" data-state="before" aria-pressed="false">시작 전</button>
         </div>
         <label class="check"><input id="queue-mine" type="checkbox" checked> 내 PR만</label>
-        <label>PR 번호<input id="queue-pr" type="search" inputmode="numeric" placeholder="예: 8559"></label>
+        <label>PR 번호 <input id="queue-pr" type="search" inputmode="numeric" placeholder="예: 8559"></label>
       </div>
-      <div class="queue-table">
-        <table>
+      <div class="table-scroll">
+        <table class="data-table wide-table">
           <thead><tr id="queue-head"></tr></thead>
           <tbody id="queue-body"></tbody>
         </table>
       </div>
-      <div id="queue-notes" class="queue-notes"></div>
+      <div id="queue-notes" class="note"></div>
     </section>
+
     <footer>
-      <p>FIFO는 사용자 가정이며 GitHub가 보장하지 않습니다. 작업 시간은 최근 14일 성공 작업의 중앙값(범위는 10~90 백분위수)이고, 취소·실패·재실행·새 트리거·러너 장애는 예측하지 않습니다.</p>
+      <p>러너가 요청 순서대로 배정된다고 가정합니다. GitHub는 이 순서를 보장하지 않습니다. 작업 시간은 최근 14일 동안 성공한 작업의 중앙값이고, 범위는 10번째와 90번째 백분위수로 계산합니다. 취소, 실패, 재실행, 새 요청, 러너 장애는 반영하지 않습니다.</p>
       <p class="footer-links"><a href="/architecture">Architecture</a> · <a href="/api-docs">API Docs</a></p>
     </footer>
   </main>

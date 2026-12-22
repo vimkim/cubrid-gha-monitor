@@ -4,59 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>최근 완료된 내 CI</title>
+  <title>최근 완료된 내 CI · CUBRID CI 현황</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
+  <script src="/common.js" defer></script>
   <script src="/history.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
   <header class="topbar">
     <div class="wrap top-inner">
-      <div class="top-left">
-        <a class="brand" href="/"><span class="brand-mark">C</span><span>CUBRID <b>CI 현황</b></span></a>
-        <nav class="nav" aria-label="주요 메뉴">
-          <a href="/">실행 현황</a>
-          <a href="/queue">완료 예상</a>
-          <a href="/history" aria-current="page">최근 완료</a>
-        </nav>
-      </div>
+      <a class="brand" href="/">CUBRID CI 현황</a>
+      <nav class="nav" aria-label="주요 메뉴">
+        <a href="/">진행 현황</a>
+        <a href="/queue">완료 예상</a>
+        <a href="/history" aria-current="page">최근 완료</a>
+      </nav>
       <div class="top-status">
-        <div id="freshness" class="freshness" role="status">데이터를 불러오는 중</div>
-        <a class="skill-btn" href="/skill">Agent Skill</a>
-        <button id="refresh-now" class="refresh-btn" type="button">지금 갱신</button>
-        <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환">
-          <svg class="theme-icon theme-icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7z"/>
-          </svg>
-          <svg class="theme-icon theme-icon-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <circle cx="8" cy="8" r="3"/>
-            <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
-          </svg>
-          <span class="theme-label">다크</span>
-        </button>
+        <span id="freshness" class="freshness" role="status">데이터를 불러오는 중</span>
+        <button id="refresh-now" class="btn" type="button">지금 갱신</button>
+        <a class="top-link" href="/skill">Agent Skill</a>
+        <button id="theme-toggle" class="btn" type="button" aria-pressed="false" aria-label="다크 테마로 전환"><span class="theme-label">어두운 화면</span></button>
       </div>
     </div>
   </header>
   <main id="main-content" class="wrap">
     <section class="intro">
-      <div>
-        <h1>최근 완료된 내 CI</h1>
-        <p>선택한 기간 안에 실행이 끝난 내 PR을 최근 완료 순으로 확인합니다.</p>
-      </div>
-      <div id="summary" class="intro-note"></div>
+      <h1>최근 완료된 내 CI</h1>
+      <p>내가 작성한 PR의 완료된 CI입니다. PR마다 마지막 CI의 결과를 표시합니다.</p>
     </section>
     <div id="alerts" aria-live="polite"></div>
-    <section id="history-overview" class="overview-strip cols-3" aria-label="완료 이력 요약"></section>
+    <section id="history-overview" aria-label="완료 이력 요약"></section>
     <section aria-labelledby="history-heading">
-      <div class="section-title">
-        <div>
-          <h2 id="history-heading">완료된 PR</h2>
-          <span id="count" class="count"></span>
-        </div>
-        <p>결과는 기간 안의 마지막 실행 기준 · 머리글을 눌러 정렬</p>
-      </div>
+      <h2 id="history-heading">PR별 결과 <span id="count" class="count"></span></h2>
       <div class="filters">
         <div class="seg" role="group" aria-label="기간">
           <button type="button" data-days="1">1일</button>
@@ -65,18 +46,19 @@
         </div>
         <label class="check"><input id="history-cancelled" type="checkbox"> 취소 포함</label>
         <label class="check"><input id="history-failed-only" type="checkbox"> 실패만</label>
-        <label>PR 번호<input id="history-pr" type="search" inputmode="numeric" placeholder="예: 8753"></label>
+        <label>PR 번호 <input id="history-pr" type="search" inputmode="numeric" placeholder="예: 8753"></label>
       </div>
-      <div class="queue-table">
-        <table>
+      <div class="table-scroll">
+        <table class="data-table wide-table">
           <thead><tr id="history-head"></tr></thead>
           <tbody id="history-body"></tbody>
         </table>
       </div>
-      <div id="history-notes" class="queue-notes"></div>
+      <div id="history-notes" class="note"></div>
     </section>
+
     <footer>
-      <p>완료 시각은 실행의 마지막 갱신 시각입니다. 결과 없이 넘어간(skipped) 실행은 제외하며, 재실행된 실행은 마지막 시도만 표시합니다. 이 페이지를 열어 둔 동안에만 10분마다 GitHub에서 다시 수집합니다.</p>
+      <p>소요 시간은 CI를 요청한 시각부터 끝난 시각까지입니다. 건너뛴 CI는 제외하고, 재실행한 CI는 마지막 시도만 표시합니다. 이 페이지를 열어 둔 동안에만 10분마다 GitHub에서 다시 수집합니다.</p>
       <p class="footer-links"><a href="/architecture">Architecture</a> · <a href="/api-docs">API Docs</a></p>
     </footer>
   </main>

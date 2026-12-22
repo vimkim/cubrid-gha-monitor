@@ -29,7 +29,7 @@
       btn.setAttribute('aria-label', dark ? '라이트 테마로 전환' : '다크 테마로 전환');
       btn.title = dark ? '라이트 테마로 전환' : '다크 테마로 전환';
       var label = btn.querySelector('.theme-label');
-      if (label) label.textContent = dark ? '라이트' : '다크';
+      if (label) label.textContent = dark ? '밝은 화면' : '어두운 화면';
     }
   }
 

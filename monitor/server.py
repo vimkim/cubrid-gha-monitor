@@ -40,6 +40,7 @@ PAGES = {
     '/queue': 'queue.html',
     '/history': 'history.html',
     '/skill': 'skill.html',
+    '/common.js': 'common.js',
     '/app.js': 'app.js',
     '/queue.js': 'queue.js',
     '/history.js': 'history.js',

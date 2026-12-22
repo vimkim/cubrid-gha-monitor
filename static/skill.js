@@ -63,19 +63,19 @@ function renderCurls() {
 
   const items = [
     {
-      label: 'PR 완료 예상 · 현재 단계 · 대기 순번',
+      label: 'PR의 완료 예상, 현재 단계, 요청 순번',
       cmd: `curl -fsS ${baseUrl}/api/prs/${pr}`,
     },
     {
-      label: '작성자별 활성 대기열 조회',
+      label: '작성자의 진행 중인 CI',
       cmd: `curl -fsS "${baseUrl}/api/queue?author=${encodeURIComponent(author)}"`,
     },
     {
-      label: '러너 풀 사용률 · 대기 작업 수',
+      label: '러너 풀별 사용률과 러너 대기 작업 수',
       cmd: `curl -fsS ${baseUrl}/api/pools`,
     },
     {
-      label: '즉시 수집 트리거 (15초 쿨다운)',
+      label: 'GitHub에서 바로 다시 수집 (15초에 한 번)',
       cmd: `curl -fsS -X POST ${baseUrl}/api/refresh`,
     },
   ];
@@ -100,7 +100,7 @@ function renderCurls() {
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'code-copy-btn';
+    btn.className = 'btn';
     btn.textContent = '복사';
     btn.addEventListener('click', () => copyText(item.cmd, btn, '복사'));
 
