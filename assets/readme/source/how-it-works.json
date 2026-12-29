@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CUBRID GHA Monitor architecture",
+    "locale": "en",
+    "output": "how-it-works.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/vimkim/cubrid-gha-monitor.git",
+      "provider": "github",
+      "revision": "79bed9119daaf9019be2ec39242285940614f0fb"
+    },
+    "legend": {
+      "entries": {
+        "frontend": { "label": "Web" },
+        "backend": { "label": "Core" },
+        "cloud": { "label": "CLI" },
+        "database": { "label": "Store" },
+        "external": { "label": "External" }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "icon": "globe",
+      "label": "Web dashboard",
+      "sublabel": "/, /queue, /history, /skill",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        { "path": "monitor/server.py", "line": 39, "end_line": 51 },
+        { "path": "static/index.html", "line": 1, "end_line": 40 }
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "external",
+      "icon": "bot",
+      "label": "Agent & curl",
+      "sublabel": "/api/prs, /skill/SKILL.md",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        { "path": "skills/cubrid-gha-monitor/SKILL.md", "line": 1, "end_line": 30 },
+        { "path": "monitor/server.py", "line": 255, "end_line": 265 }
+      ]
+    },
+    {
+      "id": "cli",
+      "type": "backend",
+      "tone": "amber",
+      "icon": "terminal",
+      "label": "Terminal CLI",
+      "sublabel": "just my-ci / monitor.cli",
+      "row": 2,
+      "col": 0,
+      "sources": [
+        { "path": "monitor/cli.py", "line": 1, "end_line": 35 },
+        { "path": "justfile", "line": 12, "end_line": 42 }
+      ]
+    },
+    {
+      "id": "cache",
+      "type": "backend",
+      "icon": "cache",
+      "label": "SnapshotCache",
+      "sublabel": "latest snapshot + cooldown",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        { "path": "monitor/server.py", "line": 399, "end_line": 417 },
+        { "path": "monitor/history.py", "line": 55, "end_line": 60 }
+      ]
+    },
+    {
+      "id": "server",
+      "type": "backend",
+      "icon": "server",
+      "label": "HTTP server",
+      "sublabel": ":8765 Host guard & CSP",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        { "path": "monitor/server.py", "line": 84, "end_line": 90 },
+        { "path": "monitor/server.py", "line": 170, "end_line": 286 }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "database",
+      "icon": "doc",
+      "label": "API & docs",
+      "sublabel": "safe_snapshot & openapi.json",
+      "row": 2,
+      "col": 1,
+      "sources": [
+        { "path": "monitor/api.py", "line": 8, "end_line": 52 },
+        { "path": "docs/openapi.json", "line": 1, "end_line": 20 }
+      ]
+    },
+    {
+      "id": "poller",
+      "type": "backend",
+      "icon": "sync",
+      "label": "GitHub poller",
+      "sublabel": "ETag + 5m loop + /history",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        { "path": "monitor/github.py", "line": 11, "end_line": 27 },
+        { "path": "monitor/github.py", "line": 71, "end_line": 96 }
+      ]
+    },
+    {
+      "id": "model",
+      "type": "backend",
+      "icon": "chart",
+      "label": "Pool & FIFO model",
+      "sublabel": "14d durations simulation",
+      "row": 1,
+      "col": 2,
+      "sources": [
+        { "path": "monitor/fifo.py", "line": 1, "end_line": 26 },
+        { "path": "monitor/model.py", "line": 6, "end_line": 16 }
+      ]
+    },
+    {
+      "id": "capacities",
+      "type": "backend",
+      "icon": "filter",
+      "label": "CapacitySync",
+      "sublabel": "daily runner.yml check",
+      "row": 2,
+      "col": 2,
+      "sources": [
+        { "path": "monitor/capacities.py", "line": 11, "end_line": 44 },
+        { "path": "monitor/server.py", "line": 388, "end_line": 398 }
+      ]
+    },
+    {
+      "id": "sqlite",
+      "type": "database",
+      "icon": "database",
+      "label": "ObservationStore",
+      "sublabel": "observations.sqlite3",
+      "row": 0,
+      "col": 3,
+      "sources": [
+        { "path": "monitor/observations.py", "line": 8, "end_line": 56 }
+      ]
+    },
+    {
+      "id": "github",
+      "type": "external",
+      "icon": "cloud",
+      "label": "GitHub API",
+      "sublabel": "CUBRID/cubrid & qatools",
+      "row": 1,
+      "col": 3,
+      "sources": [
+        { "path": "monitor/github.py", "line": 11, "end_line": 13 },
+        { "path": "monitor/capacities.py", "line": 11, "end_line": 13 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "serving",
+      "kind": "region",
+      "label": "HTTP server & cache",
+      "wraps": ["server", "cache", "api"]
+    },
+    {
+      "id": "collector",
+      "kind": "region",
+      "label": "Collection & forecast",
+      "wraps": ["poller", "model", "capacities"]
+    }
+  ],
+  "connections": [
+    { "id": "ui-to-server", "from": "browser", "to": "server", "label": "GET pages & snapshot", "variant": "emphasis" },
+    { "id": "agent-to-server", "from": "agent", "to": "server", "label": "GET read-only JSON" },
+    { "id": "cli-to-server", "from": "cli", "to": "server", "label": "daemon API first", "variant": "dashed" },
+    { "id": "server-to-cache", "from": "server", "to": "cache", "label": "Read cached state", "variant": "emphasis" },
+    { "id": "server-to-api", "from": "server", "to": "api", "label": "Filter & docs" },
+    { "id": "cache-to-poller", "from": "cache", "to": "poller", "label": "5m poll or trigger", "variant": "emphasis" },
+    { "id": "poller-to-github", "from": "poller", "to": "github", "label": "ETag conditional GET", "variant": "emphasis" },
+    { "id": "poller-to-model", "from": "poller", "to": "model", "label": "Active & completed runs", "variant": "emphasis" },
+    { "id": "model-to-cache", "from": "model", "to": "cache", "label": "Publish snapshot" },
+    { "id": "poller-to-sqlite", "from": "poller", "to": "sqlite", "label": "Persist latest run", "variant": "dashed" },
+    { "id": "cap-to-github", "from": "capacities", "to": "github", "label": "Daily runner.yml GET", "variant": "dashed" },
+    { "id": "cap-to-model", "from": "capacities", "to": "model", "label": "Pool runner limits" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Zero token exposure",
+      "items": [
+        "Only the server calls api.github.com using gh auth token",
+        "Read-only GET APIs return cached snapshots with CORS enabled"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Fail-closed forecast guard",
+      "items": [
+        "safe_snapshot marks ETA windows unknown when stale or incomplete",
+        "Non-allowlisted Host headers receive HTTP 403"
+      ]
+    }
+  ]
+}
